@@ -185,6 +185,7 @@ function snapshot.reader(deps)
           label = label,
           language = track.lang,
           height = tonumber(track["demux-h"]),
+          fps = tonumber(track["demux-fps"]),
           details = technical_details(track, "video")
         }
         if track.albumart == true or track.image == true then
@@ -233,14 +234,33 @@ function snapshot.reader(deps)
     if runtime.ytdl.active and #runtime.ytdl.items > 0 then
       local native_video_items = video_items
       video_items = runtime.ytdl.items
+      -- a stream can offer one height at two frame rates (1080p 50 and 30
+      -- fps): the playing track's details go to the row with its height and
+      -- frame rate, else to the first row with its height
+      local function same_fps(a, b)
+        a, b = tonumber(a) or 0, tonumber(b) or 0
+        return a <= 0 or b <= 0 or math.floor(a + 0.5) == math.floor(b + 0.5)
+      end
+      local function details_row(native_item)
+        local by_height
+        for _, item in ipairs(video_items) do
+          if item.height == native_item.height then
+            if same_fps(item.fps, native_item.fps) then return item end
+            by_height = by_height or item
+          end
+        end
+        return by_height
+      end
       for _, item in ipairs(video_items) do
         for _, native_item in ipairs(native_video_items) do
           if item.height and native_item.height == item.height then
-            item.details = native_item.details
-            if (tonumber(item.fps) or 0) <= 0 then
-              local fps = native_item.details and
-                native_item.details:match("([%d%.]+) fps$")
-              item.fps = tonumber(fps) or item.fps
+            if details_row(native_item) == item then
+              item.details = native_item.details
+              if (tonumber(item.fps) or 0) <= 0 then
+                local fps = native_item.details and
+                  native_item.details:match("([%d%.]+) fps$")
+                item.fps = tonumber(fps) or item.fps
+              end
             end
             item.label = friendly_quality_label(item.height, item.fps, item.width)
             break
