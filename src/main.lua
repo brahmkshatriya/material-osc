@@ -666,11 +666,8 @@ local text_intrinsic_width = text_metrics.width
 local truncate_utf8_to_width = text_metrics.truncate_to_width
 
 local configured_volume_max = mp.get_property_number("volume-max", 100) or 100
-local max_volume_percentage = configured_volume_max
-if opts.max_volume_percentage ~= option_defaults.max_volume_percentage then
-  max_volume_percentage = opts.max_volume_percentage
-end
-max_volume_percentage = math.max(100, max_volume_percentage)
+local max_volume_percentage = math.max(100, opts.max_volume_percentage > 0 and
+  opts.max_volume_percentage or configured_volume_max)
 mp.set_property_number("volume-max", max_volume_percentage)
 
 local ass_color = function(hex) return ui_renderer:ass_color(hex) end
@@ -1377,7 +1374,8 @@ options_update_handler = function(changed)
     app:update_video_presence(runtime.snapshot)
   end
   if changed.max_volume_percentage then
-    max_volume_percentage = opts.max_volume_percentage
+    max_volume_percentage = math.max(100, opts.max_volume_percentage > 0 and
+      opts.max_volume_percentage or configured_volume_max)
     services.config.max_volume_percentage = max_volume_percentage
     mp.set_property_number("volume-max", max_volume_percentage)
   end

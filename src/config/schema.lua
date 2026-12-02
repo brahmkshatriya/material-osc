@@ -87,8 +87,12 @@ local definitions = {
   {name = "show_remaining_time", default = false, group = "behavior"},
   {name = "adjust_time_with_speed", default = true, group = "behavior"},
   {name = "adjust_subtitle_position", default = true, group = "behavior"},
-  {name = "max_volume_percentage", default = 150, group = "behavior",
-    normalize = number({default = 150, min = 100})},
+  -- 0 keeps mpv's volume-max
+  {name = "max_volume_percentage", default = 0, group = "behavior",
+    normalize = function(value)
+      value = tonumber(value) or 0
+      return value > 0 and math.max(100, value) or 0
+    end},
   {name = "guessit", default = true, group = "behavior"},
   {name = "skip_intro_outro_chapters", default = "ask", group = "behavior",
     normalize = enum("ask", {"yes", "no", "ask"})},
