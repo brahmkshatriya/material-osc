@@ -171,9 +171,12 @@ function filesystem.new(args)
     if runtime.is_windows then path = self:normalize(path) end
     local command
     if runtime.is_windows then
-      command = options.reveal and {"explorer", "/select," .. path} or
-        windows_command.powershell(
-          "Start-Process -FilePath $argument1", {path})
+      -- explorer needs /select,"path" as is; passed as an argument, a path
+      -- with spaces is quoted whole and explorer opens Documents instead
+      command = windows_command.powershell(options.reveal and
+        "Start-Process explorer.exe -ArgumentList ('/select,' + [char]34 + " ..
+          "$argument1 + [char]34)" or
+        "Start-Process -FilePath $argument1", {path})
     elseif runtime.is_macos then
       command = options.reveal and {"open", "-R", path} or {"open", path}
     else
