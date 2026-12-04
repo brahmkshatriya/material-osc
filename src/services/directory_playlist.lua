@@ -40,9 +40,20 @@ function directory_playlist.new(args)
     -- An existing playlist was deliberately supplied, so do not replace or
     -- expand it. Adjacent files loaded by this service also take this path.
     local playlist = mp.get_property_native("playlist") or {}
-    if #playlist ~= 1 then return end
-
     local source = mp.get_property("path", "") or ""
+    -- mpv's autocreate-playlist (on in mpv.net) lists the folder by name, every
+    -- entry recording the opened file as its playlist-path; for a date order,
+    -- clear that list and build it below
+    local from_folder = #playlist > 1
+    for _, entry in ipairs(playlist) do
+      from_folder = from_folder and entry["playlist-path"] == source
+    end
+    if from_folder and opts.directory_playlist_sort ~= "name" then
+      mp.commandv("playlist-clear")
+    elseif #playlist ~= 1 then
+      return
+    end
+
     if source == "" or is_remote(source) then return end
 
     local directory, current_name = filesystem:split(source)
