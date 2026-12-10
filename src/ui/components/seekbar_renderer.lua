@@ -94,13 +94,18 @@ function seekbar_renderer.new(deps)
     end
   end
 
+  -- Catmull-Rom: a smooth curve from b (t 0) to c (t 1)
+  local function spline(a, b, c, d, t)
+    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t +
+      (3 * b - a - 3 * c + d) * t * t * t)
+  end
+
   -- YouTube's "Most replayed" graph from yt-dlp's heatmap, as a smooth
   -- filled curve standing on the track
   local function draw_heatmap(ass, x1, x2, base_y, duration)
     local heatmap = runtime.ytdl and runtime.ytdl.heatmap
-    if type(heatmap) ~= "table" or #heatmap < 2 or duration <= 0 then return end
-    local height = dp(32)
-    local samples = {}
+    if not heatmap or duration <= 0 then return end
+    local height, samples = dp(32), {}
     for _, entry in ipairs(heatmap) do
       local from, to = tonumber(entry.start_time), tonumber(entry.end_time)
       local value = tonumber(entry.value)
@@ -112,20 +117,14 @@ function seekbar_renderer.new(deps)
       end
     end
     if #samples < 2 then return end
-    -- Catmull-Rom between the samples, kept between the base and the top
+    -- four points between each two samples, kept between the base and the top
     local points = {{x = samples[1].x, y = base_y}}
     for index = 1, #samples - 1 do
       local p0, p1 = samples[math.max(1, index - 1)], samples[index]
       local p2, p3 = samples[index + 1], samples[math.min(#samples, index + 2)]
       for step = 0, 3 do
-        local t = step / 4
-        local t2, t3 = t * t, t * t * t
-        local function blend(a, b, c, d)
-          return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 +
-            (3 * b - a - 3 * c + d) * t3)
-        end
-        points[#points + 1] = {x = blend(p0.x, p1.x, p2.x, p3.x),
-          y = clamp(blend(p0.y, p1.y, p2.y, p3.y), base_y - height, base_y)}
+        points[#points + 1] = {x = spline(p0.x, p1.x, p2.x, p3.x, step / 4),
+          y = clamp(spline(p0.y, p1.y, p2.y, p3.y, step / 4), base_y - height, base_y)}
       end
     end
     points[#points + 1] = samples[#samples]
