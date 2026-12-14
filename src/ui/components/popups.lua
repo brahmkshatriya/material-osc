@@ -1525,11 +1525,15 @@ end
     return node
   end
 
+  -- evens out quiet dialogue and loud scenes; the label lets material-osc find
+  -- and toggle its own filter without touching filters from mpv.conf
+  local NORMALIZE_FILTER = "@mosc-normalize:dynaudnorm=f=75:g=25:p=0.55"
+
   local function AudioSettingsPopup(on_back)
     local node = {
-      width = dp(320), height = dp(200), interactive = false,
+      width = dp(320), height = dp(244), interactive = false,
       panel_alpha = "00", text_alpha = "00", secondary_alpha = "00",
-      hover_alpha = "00", delay = 0, device = "", equalizer = "Off",
+      hover_alpha = "00", delay = 0, device = "", normalize = false, equalizer = "Off",
       modifier = Modifier():clickable({
         name = "audio-settings-panel", enabled = false, on_click = function() end
       })
@@ -1546,6 +1550,7 @@ end
         mp.set_property_number("audio-delay", services.audio_defaults.delay)
         mp.set_property("audio-device", services.audio_defaults.device)
         set_eq({})
+        if node.normalize then mp.commandv("af", "remove", "@mosc-normalize") end
       end
     })
     node.delay_row = SubtitleAdjustRow("audio-settings-delay", "Delay",
@@ -1554,6 +1559,8 @@ end
       function() set_settings_page("audio_devices") end)
     node.equalizer_row = SettingsActionRow("audio-settings-equalizer", "equalizer",
       function() set_settings_page("audio_eq") end)
+    node.normalize_row = SettingsActionRow("audio-settings-normalize", "graphic_eq",
+      function() mp.commandv("af", "toggle", NORMALIZE_FILTER) end)
     function node:update(props)
       update_fields(self, props)
       self.modifier.fixed_width, self.modifier.fixed_height = self.width, self.height
@@ -1568,6 +1575,8 @@ end
       self.device_row:update(common)
       common.label, common.value = "Equalizer", self.equalizer
       self.equalizer_row:update(common)
+      common.label, common.value = "Normalize volume", self.normalize and "On" or "Off"
+      self.normalize_row:update(common)
     end
     function node:measure(parent)
       return apply_modifier_size(self.modifier, {w = self.width, h = self.height}, parent)
@@ -1578,7 +1587,8 @@ end
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local y = bounds.y + dp(60)
-      for _, row in ipairs({self.delay_row, self.device_row, self.equalizer_row}) do
+      for _, row in ipairs({self.delay_row, self.device_row, self.equalizer_row,
+          self.normalize_row}) do
         draw_node(row, ass, Rect({x = bounds.x + dp(8), y = y,
           w = bounds.w - dp(16), h = dp(44)}))
         y = y + dp(44)
@@ -1842,6 +1852,12 @@ end
         self.video_hdr:update(page_props)
       elseif settings_state.page == "audio_settings" then
         page_props.delay, page_props.device = self.audio_delay, self.audio_device
+        page_props.normalize = false
+        for _, filter in ipairs(self.audio_filters or {}) do
+          if filter.label == "mosc-normalize" and filter.enabled ~= false then
+            page_props.normalize = true
+          end
+        end
         local gains = eq_gains_from(self.audio_filters)
         local name = eq_preset_name(gains)
         page_props.equalizer = name == "Flat" and "Off" or name
@@ -2042,7 +2058,7 @@ end
           settings_state.page == "video_aspect" then desired_h = dp(164)
         elseif settings_state.page == "video_shaders" and item_count == 0 then
           desired_h = dp(116)
-        elseif settings_state.page == "audio_settings" then desired_h = dp(200)
+        elseif settings_state.page == "audio_settings" then desired_h = dp(244)
         elseif settings_state.page == "audio_eq" then desired_h = dp(360)
         else
           local has_footer = settings_state.page == "subtitles" or
