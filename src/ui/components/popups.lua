@@ -1353,16 +1353,13 @@ end
 
   -- replaces material-osc's equalizer in af; a flat one is removed
   local function set_eq(gains)
-    local filters, flat = {}, true
+    local filters, entries = {}, eq_entries(gains)
     for _, filter in ipairs(mp.get_property_native("af") or {}) do
       if filter.label ~= EQ_LABEL then filters[#filters + 1] = filter end
     end
-    for index = 1, #eq_bands do
-      if (gains[index] or 0) ~= 0 then flat = false end
-    end
-    if not flat then
+    if entries ~= eq_entries({}) then
       filters[#filters + 1] = {name = "lavfi", label = EQ_LABEL, params = {
-        graph = "firequalizer=gain_entry='" .. eq_entries(gains) .. "'"}}
+        graph = "firequalizer=gain_entry='" .. entries .. "'"}}
     end
     mp.set_property_native("af", filters)
   end

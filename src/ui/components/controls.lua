@@ -117,7 +117,7 @@ function controls.new(services)
     local function set_from_mouse()
       local track_length = node.track_finish - node.track_start
       if track_length == 0 then return end
-      local position = node.horizontal and pointer.x or pointer.y
+      local position = horizontal_volume() and pointer.x or pointer.y
       local value = clamp((position - node.track_start) / track_length, 0, 1)
       mp.set_property_number("volume", value * node.max_volume_percentage)
     end
@@ -157,7 +157,6 @@ function controls.new(services)
 
     function node:draw(ass, bounds)
       local horizontal = horizontal_volume()
-      self.horizontal = horizontal
       local center
       if horizontal then
         center = bounds.y + bounds.h / 2
