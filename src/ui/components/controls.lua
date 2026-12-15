@@ -961,6 +961,8 @@ function controls.new(services)
 
     function node:update(snapshot, static_changed)
       self.sponsorblock:update()
+      -- the gear turns as Settings opens, as on YouTube
+      self.settings.rotation = 30 * settings_state.animation.value
       self.screenshot_visibility:set_visible(config.opts.screenshot_button)
       self.pip_visibility:set_visible(config.opts.pip_button)
       self.ontop_visibility:set_visible(config.opts.ontop_button)
