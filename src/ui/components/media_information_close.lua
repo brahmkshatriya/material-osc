@@ -1,4 +1,5 @@
 local media_information_close = {}
+local theme = require "src.config.theme"
 
 function media_information_close.new(services)
   local ui = services.ui
@@ -26,13 +27,13 @@ function media_information_close.new(services)
 
   function node.button:draw(ass, bounds)
     ui.draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-      bounds.h / 2, "#050708", ui.alpha(0.92), true)
+      bounds.h / 2, theme.colors.surface, ui.alpha(0.92), true)
     if ui.mouse_in(bounds) then
       ui.draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        bounds.h / 2, "#FFFFFF", ui.alpha(0.16), true)
+        bounds.h / 2, theme.colors.text, ui.alpha(0.16), true)
     end
     ui.draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-      "close", "#FFFFFF", icon_size / ui.dpi_scale(), ui.alpha(1), true)
+      "close", theme.colors.text, icon_size / ui.dpi_scale(), ui.alpha(1), true)
   end
 
   function node:update()

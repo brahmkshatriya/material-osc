@@ -1,4 +1,5 @@
 local edge_seek = {}
+local theme = require "src.config.theme"
 
 function edge_seek.new(services)
   local state, ui = services.state, services.ui
@@ -58,7 +59,7 @@ function edge_seek.new(services)
     local feedback = visual.feedback.value
     local icon_x = cx + direction * dp(14) * feedback
     local icon_size = 64 * (1 + 0.12 * feedback)
-    ui.draw_icon(ass, icon_x, cy, icon, "#FFFFFF", icon_size, alpha, true)
+    ui.draw_icon(ass, icon_x, cy, icon, theme.colors.text, icon_size, alpha, true)
 
     if state.pip.active then return end
 
@@ -67,9 +68,9 @@ function edge_seek.new(services)
     local pill_y = cy + dp(48)
     ui.draw_box(ass, cx - pill_w / 2, pill_y,
       cx + pill_w / 2, pill_y + pill_h, pill_h / 2,
-      "#050708", ui.alpha(opacity * 0.90), true)
+      theme.colors.surface, ui.alpha(opacity * 0.90), true)
     ui.draw_text(ass, cx, pill_y + pill_h / 2, label, 22,
-      "#FFFFFF", alpha, ui.default_text_font, nil, nil, true)
+      theme.colors.text, alpha, ui.default_text_font, nil, nil, true)
   end
 
   function service:register(root)

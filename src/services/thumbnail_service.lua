@@ -1,4 +1,5 @@
 local thumbnail = {}
+local theme = require "src.config.theme"
 
 function thumbnail.new(deps)
   local state = deps.thumbnail_state
@@ -71,7 +72,7 @@ function thumbnail.new(deps)
       sponsorblock_preview_at(pos) or nil
     local category_text = category and category.text or nil
     local category_color = category and category.color or nil
-    local category_text_color = category and category.text_color or "#FFFFFF"
+    local category_text_color = category and category.text_color or theme.colors.text
     local pill_text_size = 22
     local pill_vertical_padding = dp(4)
     local pill_horizontal_padding = dp(12)
@@ -153,7 +154,7 @@ function thumbnail.new(deps)
 
     if has_thumbnail then
       draw_box(ass, thumb_x1 - frame_pad, thumb_y1 - frame_pad,
-           thumb_x2 + frame_pad, thumb_y2 + frame_pad, 0, "#050708", "20")
+           thumb_x2 + frame_pad, thumb_y2 + frame_pad, 0, theme.colors.surface, "20")
       local overlay_x = math.floor(thumb_x1 + 0.5)
       local overlay_y = math.floor(thumb_y1 + 0.5)
       enqueue_effect("thumbnail-request", function()
@@ -164,16 +165,16 @@ function thumbnail.new(deps)
     end
 
     draw_box(ass, time_x1, pill_y1, time_x2, pill_y2, pill_h / 2,
-         "#050708", pill_background_alpha)
+         theme.colors.surface, pill_background_alpha)
     draw_text(ass, (time_x1 + time_x2) / 2, (pill_y1 + pill_y2) / 2,
-          time_text, pill_text_size, "#FFFFFF")
+          time_text, pill_text_size, theme.colors.text)
 
     if chapter_text then
       draw_box(ass, chapter_x1, pill_y1, chapter_x2, pill_y2, pill_h / 2,
-           "#050708", pill_background_alpha)
+           theme.colors.surface, pill_background_alpha)
       draw_text(ass, (chapter_x1 + chapter_x2) / 2,
             (pill_y1 + pill_y2) / 2, chapter_text, pill_text_size,
-            "#FFFFFF")
+            theme.colors.text)
     end
 
     if category_text then

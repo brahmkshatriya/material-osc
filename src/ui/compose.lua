@@ -1,4 +1,5 @@
 local compose = {}
+local theme = require "src.config.theme"
 
 local function RectangleShape()
   return {kind = "rectangle"}
@@ -157,7 +158,7 @@ function compose.new(deps)
 
     function modifier:hoverIndication(args)
       self.hover_indication = true
-      self.hover_color = args and args.color or "#FFFFFF"
+      self.hover_color = args and args.color or theme.colors.text
       self.hover_alpha = args and args.alpha or "E6"
       self.hover_inset = args and args.inset or dp(0)
       return self
@@ -311,7 +312,7 @@ function compose.new(deps)
   local function IconButton(args)
     local node = {
       icon = args.icon,
-      icon_color = args.icon_color or "#FFFFFF",
+      icon_color = args.icon_color or theme.colors.text,
       hover_icon_color = args.hover_icon_color,
       transition_icon = args.transition_icon,
       transition_progress = args.transition_progress or 0,
@@ -421,7 +422,7 @@ function compose.new(deps)
     local node = {
       text = args.text or "",
       size = args.size or normal_text_size,
-      color = args.color or "#FFFFFF",
+      color = args.color or theme.colors.text,
       alpha = args.alpha,
       tooltip = args.tooltip,
       alignment = args.alignment,
@@ -582,7 +583,7 @@ function compose.new(deps)
     local modifier = args.modifier or Modifier()
     if not args.no_background and not modifier.background_color then
       modifier:background({
-        color = args.background_color or "#050708",
+        color = args.background_color or theme.colors.surface,
         alpha = args.background_alpha or "58",
         shape = RoundedCornerShape({percent = 50})
       })
@@ -612,9 +613,9 @@ function compose.new(deps)
     local node = {
       primary = args.primary,
       secondary = args.secondary,
-      primary_color = args.primary_color or "#050708",
+      primary_color = args.primary_color or theme.colors.surface,
       primary_alpha = args.primary_alpha or "58",
-      secondary_color = args.secondary_color or "#b1b1b1",
+      secondary_color = args.secondary_color or theme.colors.secondary_text,
       secondary_alpha = args.secondary_alpha or "66",
       modifier = args.modifier or Modifier():drawBehindInteraction(false)
     }
