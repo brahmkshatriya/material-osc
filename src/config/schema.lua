@@ -83,7 +83,7 @@ local definitions = {
     end},
   {name = "temporary_speed", default = 2, group = "behavior",
     normalize = number({default = 2, min = 0.01})},
-  {name = "edge_hold_speed", default = false, group = "behavior"},
+  {name = "edge_hold_speed", default = true, group = "behavior"},
   {name = "show_remaining_time", default = false, group = "behavior"},
   {name = "adjust_time_with_speed", default = true, group = "behavior"},
   {name = "adjust_subtitle_position", default = true, group = "behavior"},
