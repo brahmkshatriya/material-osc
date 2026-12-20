@@ -32,6 +32,29 @@ function edge_seek.new(services)
         render()
       end)
     end
+    if side == "right" and opts.edge_hold_speed then
+      -- holding the right side plays at the temporary speed, as on YouTube
+      -- (a paused video too, until let go); a quick click still seeks
+      local visual = state.edge_seek.right
+      bounds.on_press = function()
+        timers:after(visual, "hold_timer", 0.4, function()
+          visual.holding = mp.get_property_bool("pause") and "paused" or "playing"
+          mp.set_property_bool("pause", false)
+          services.temporary_speed:activate()
+        end)
+      end
+      bounds.on_cancel = function()
+        timers:cancel(visual, "hold_timer")
+        if visual.holding then services.temporary_speed:deactivate() end
+        if visual.holding == "paused" then mp.set_property_bool("pause", true) end
+        visual.holding = nil
+      end
+      bounds.on_release = function()
+        local held = visual.holding
+        bounds.on_cancel()
+        if not held and ui.mouse_in(bounds) then bounds.on_click() end
+      end
+    end
     -- keep the zone's slot so controls registered after it stay on top
     if not state.input.hitboxes[name] then
       state.input.order[#state.input.order + 1] = name
@@ -44,6 +67,8 @@ function edge_seek.new(services)
     local opacity = visual.opacity.value
     if opacity <= 0.001 and not visual.opacity:is_running() and
       not visual.slide:is_running() then return end
+    -- a hold plays faster instead, so letting go won't seek
+    if visual.holding then return end
 
     local dp = ui.dp
     local center_fraction = zone_fraction * 0.64
