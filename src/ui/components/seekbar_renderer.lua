@@ -129,7 +129,7 @@ function seekbar_renderer.new(deps)
     end
     points[#points + 1] = samples[#samples]
     points[#points + 1] = {x = samples[#samples].x, y = base_y}
-    deps.draw_polygon(ass, points, "#FFFFFF", "B8")
+    deps.draw_polygon(ass, points, theme.colors.accent, "B8")
   end
 
   local function draw_seekbar(ass, x1, y, x2)
