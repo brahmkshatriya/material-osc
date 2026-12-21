@@ -1,4 +1,5 @@
 local playlist = {}
+local theme = require "src.config.theme"
 
 function playlist.new(services, trailing)
   local state, ui = services.state, services.ui
@@ -93,20 +94,20 @@ function playlist.new(services, trailing)
       local hovered = self.interactive and mouse_in(bounds)
       if self.item.current or dragging then
         draw_box(ass, bounds.x, bounds.y + dp(2), bounds.x2, bounds.y2 - dp(2),
-          dp(24), self.item.current and services.config.opts.accent_color or "#FFFFFF",
+          dp(24), self.item.current and theme.colors.accent or theme.colors.text,
           dragging and self.hover_alpha or self.selected_alpha)
       elseif hovered then
         draw_box(ass, bounds.x, bounds.y + dp(2), bounds.x2, bounds.y2 - dp(2),
-          dp(24), "#FFFFFF", self.hover_alpha)
+          dp(24), theme.colors.text, self.hover_alpha)
       end
       draw_icon(ass, bounds.x + dp(20), bounds.y + bounds.h / 2,
-        "drag_indicator", "#CAC4D0", 22, self.secondary_alpha)
+        "drag_indicator", theme.colors.secondary_text, 22, self.secondary_alpha)
       if self.item.current then
         draw_icon(ass, bounds.x + dp(48), bounds.y + bounds.h / 2,
-          "play_arrow", "#FFFFFF", 22, self.text_alpha)
+          "play_arrow", theme.colors.text, 22, self.text_alpha)
       else
         draw_text(ass, bounds.x + dp(48), bounds.y + bounds.h / 2,
-          tostring(self.index), 19, "#CAC4D0", self.secondary_alpha,
+          tostring(self.index), 19, theme.colors.secondary_text, self.secondary_alpha,
           default_text_font)
       end
       local title = self.item.title or ("Item " .. tostring(self.index))
@@ -114,7 +115,7 @@ function playlist.new(services, trailing)
       title = truncate_to_width(title,
         math.max(0, bounds.x2 - dp(hovered and 52 or 16) - title_x), 22)
       draw_text(ass, title_x, bounds.y + bounds.h / 2,
-        title, 22, "#FFFFFF", self.text_alpha, default_text_font, 4)
+        title, 22, theme.colors.text, self.text_alpha, default_text_font, 4)
       if hovered and not playlist_state.drag_from then
         local size = measure_node(self.remove, bounds)
         draw_node(self.remove, ass, Rect({x = bounds.x2 - dp(8) - size.w,
@@ -149,17 +150,17 @@ function playlist.new(services, trailing)
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, bounds.h / 2,
-        "#FFFFFF", alpha(self.opacity * 0.12))
+        theme.colors.text, alpha(self.opacity * 0.12))
       local icon_size, label_size, gap = 22, 22, dp(4)
       local label_width = ui.text_width(self.label, label_size)
       local content_width = dp(icon_size) + gap + label_width
       local icon_x = bounds.x + (bounds.w - content_width) / 2 +
         dp(icon_size) / 2
       draw_icon(ass, icon_x, bounds.y + bounds.h / 2,
-        self.icon, "#FFFFFF", icon_size, alpha(self.opacity))
+        self.icon, theme.colors.text, icon_size, alpha(self.opacity))
       draw_text(ass, icon_x + dp(icon_size) / 2 + gap,
         bounds.y + bounds.h / 2,
-        self.label, label_size, "#FFFFFF", alpha(self.opacity),
+        self.label, label_size, theme.colors.text, alpha(self.opacity),
         default_text_font, 4)
     end
     return node
@@ -225,10 +226,10 @@ function playlist.new(services, trailing)
       local thumb_h, thumb_y = thumb_metrics(bounds)
       draw_box(ass, center_x - track_w / 2, bounds.y,
         center_x + track_w / 2, bounds.y2, track_w / 2,
-        "#FFFFFF", alpha(self.opacity * 0.14))
+        theme.colors.text, alpha(self.opacity * 0.14))
       draw_box(ass, center_x - thumb_w / 2, thumb_y,
         center_x + thumb_w / 2, thumb_y + thumb_h, thumb_w / 2,
-        "#FFFFFF", alpha(self.opacity * (hovered and 0.82 or 0.58)))
+        theme.colors.text, alpha(self.opacity * (hovered and 0.82 or 0.58)))
     end
     return node
   end
@@ -342,7 +343,7 @@ function playlist.new(services, trailing)
         w = button_w, h = link_size.h
       }))
       draw_rect(ass, header.x, header.y2 - dp(1), header.x2, header.y2,
-        "#FFFFFF", alpha(self.opacity * 0.16))
+        theme.colors.text, alpha(self.opacity * 0.16))
 
       local list_area = Rect({x = bounds.x + padding,
         y = bounds.y + header_h + padding,
@@ -386,7 +387,7 @@ function playlist.new(services, trailing)
         if slot >= 1 and slot <= visible then
           local y = list_bounds.y + (slot - 1) * row_h
           draw_rect(ass, list_bounds.x + dp(8), y, list_bounds.x2 - dp(8),
-            y + dp(2), services.config.opts.accent_color, text_alpha)
+            y + dp(2), theme.colors.accent, text_alpha)
         end
       end
       node.scrollbar:update({item_count = #items, visible_count = visible,
@@ -404,7 +405,7 @@ function playlist.new(services, trailing)
       local button_y = footer.y + dp(5)
       local loop_x = footer.x2 - dp(5) - button_size.w
       draw_rect(ass, footer.x, footer.y, footer.x2,
-        footer.y + dp(1), "#FFFFFF", alpha(self.opacity * 0.16))
+        footer.y + dp(1), theme.colors.text, alpha(self.opacity * 0.16))
       if not self.snapshot.playlist_shuffled then
         draw_node(self.sort, ass, Rect({x = loop_x - button_size.w * 2,
           y = button_y, w = button_size.w, h = button_size.h}))
@@ -601,7 +602,7 @@ function playlist.new(services, trailing)
       if self.morph == 0 and not playlist_state.open and
         not morphing then
         draw_box(ass, source.x, source.y, source.x2, source.y2,
-          source.h / 2, "#050708",
+          source.h / 2, theme.colors.surface,
           alpha(self.controls_opacity * (1 - 0x58 / 255)))
         draw_control_buttons(ass, source, source, 0)
       end
@@ -612,7 +613,7 @@ function playlist.new(services, trailing)
         trailing_bounds.x - title_x - trailing_gap)
       title = truncate_to_width(title, available, 24)
       ui.draw_shadowed_text(ass, title_x, bounds.y + bounds.h / 2,
-        title, 24, "#FFFFFF", alpha(self.controls_opacity),
+        title, 24, theme.colors.text, alpha(self.controls_opacity),
         default_text_font, 4)
       if trailing_size.w > 0 then
         draw_node(self.trailing, ass, trailing_bounds)
@@ -634,7 +635,7 @@ function playlist.new(services, trailing)
           -- frame; the queued full render replaces it without a blank flash.
           playlist_state.handoff = true
           draw_box(ass, source.x, source.y, source.x2, source.y2,
-            source.h / 2, "#050708", "58")
+            source.h / 2, theme.colors.surface, "58")
           draw_control_buttons(ass, source, source, 0)
         else
           playlist_state.handoff = false
@@ -672,7 +673,7 @@ function playlist.new(services, trailing)
       local top_radius = dp(21) + dp(9) * control_progress
       local bottom_radius = dp(21)
       draw_round_box(ass, surface.x, surface.y, surface.x2, surface.y2,
-        top_radius, bottom_radius, "#050708", alpha(shell_opacity))
+        top_radius, bottom_radius, theme.colors.surface, alpha(shell_opacity))
       push_clip(surface)
       draw_node(self.content, ass, surface)
       pop_clip()

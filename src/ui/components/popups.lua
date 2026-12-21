@@ -1,4 +1,5 @@
 local popups = {}
+local theme = require "src.config.theme"
 local popup_factories = require "src.ui.components.popup_factories"
 
 local function normalize_aspect_override(value)
@@ -108,6 +109,12 @@ function popups.new(services)
       if anchor then
         if args.anchor_start then
           desired_x = anchor.x1 + (args.anchor_offset_x or 0)
+        elseif args.end_at_edge then
+          -- grows out of its button and ends flush with the controls' right
+          -- edge, as on YouTube
+          local right = anchor.x2 + (bounds.x2 - margin - anchor.x2) *
+            clamp(morph_progress(), 0, 1)
+          desired_x = right - popup_size.w
         else
           desired_x = anchor.x2 - popup_size.w + (args.anchor_offset_x or 0)
         end
@@ -199,10 +206,10 @@ function popups.new(services)
     function node:draw(ass, bounds)
       if self.enabled and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-             bounds.h / 2, "#FFFFFF", self.hover_alpha)
+             bounds.h / 2, theme.colors.text, self.hover_alpha)
       end
       draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-           self.icon, "#FFFFFF", 24, self.alpha)
+           self.icon, theme.colors.text, 24, self.alpha)
       local tooltip = type(self.tooltip) == "function" and
         self.tooltip() or self.tooltip
       local visible = (tonumber(self.alpha or "FF", 16) or 255) < 250
@@ -261,7 +268,7 @@ function popups.new(services)
     function node:draw(ass, bounds)
       local title_x = bounds.x + dp(self.action_on_left and 50 or 22)
       draw_text(ass, title_x, bounds.y + bounds.h / 2,
-            self.title, 24, "#FFFFFF", self.title_alpha, default_text_font, 4)
+            self.title, 24, theme.colors.text, self.title_alpha, default_text_font, 4)
       local close_size = dp(36)
       draw_node(self.close, ass, Rect({
         x = self.action_on_left and (bounds.x + dp(6)) or
@@ -284,7 +291,7 @@ function popups.new(services)
       if self.action_on_left then
         local header_opacity = 1 - (tonumber(self.alpha, 16) or 255) / 255
         draw_rect(ass, bounds.x, bounds.y2 - dp(1), bounds.x2, bounds.y2,
-          "#FFFFFF", ass_alpha_for_opacity(header_opacity * 0.18))
+          theme.colors.text, ass_alpha_for_opacity(header_opacity * 0.18))
       end
     end
     return node
@@ -340,13 +347,13 @@ function popups.new(services)
     function node:draw(ass, bounds)
       if self.interactive and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", self.hover_alpha)
+          bounds.h / 2, theme.colors.text, self.hover_alpha)
       end
       draw_icon(ass, bounds.x + dp(28), bounds.y + bounds.h / 2,
-        self.icon, "#FFFFFF", 24, self.text_alpha)
+        self.icon, theme.colors.text, 24, self.text_alpha)
       local label_x = bounds.x + dp(52)
       draw_text(ass, label_x, bounds.y + bounds.h / 2,
-        self.label, 22, "#FFFFFF", self.text_alpha, default_text_font, 4)
+        self.label, 22, theme.colors.text, self.text_alpha, default_text_font, 4)
       if self.loading then
         draw_loading_shape_morph(ass, bounds.x2 - dp(24),
           bounds.y + bounds.h / 2, dp(22))
@@ -357,7 +364,7 @@ function popups.new(services)
           math.max(0, value_right - value_left), 20)
         draw_text(ass, value_right, bounds.y + bounds.h / 2,
           value,
-          20, "#CAC4D0", self.secondary_alpha, default_text_font, 6)
+          20, theme.colors.secondary_text, self.secondary_alpha, default_text_font, 6)
       end
     end
     return node
@@ -384,9 +391,9 @@ function popups.new(services)
       local alpha = selected and self.selected_alpha or
         (self.interactive and mouse_in(bounds) and self.hover_alpha or "D8")
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        bounds.h / 2, selected and opts.accent_color or "#FFFFFF", alpha)
+        bounds.h / 2, selected and theme.colors.accent or theme.colors.text, alpha)
       draw_text(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-        string.format("%gx", self.value), 22, "#FFFFFF", self.text_alpha,
+        string.format("%gx", self.value), 22, theme.colors.text, self.text_alpha,
         default_text_font)
     end
     return node
@@ -471,17 +478,17 @@ end
         cx + handle_w / 2 + gap
       if gap_left > bounds.x then
         draw_rect(ass, bounds.x, track_y - track_h / 2, gap_left,
-          track_y + track_h / 2, opts.accent_color, node.text_alpha)
+          track_y + track_h / 2, theme.colors.accent, node.text_alpha)
       end
       if gap_right < bounds.x2 then
         draw_rect(ass, gap_right, track_y - track_h / 2, bounds.x2,
-          track_y + track_h / 2, "#282828", "99")
+          track_y + track_h / 2, theme.colors.track, "99")
       end
       local hovering = mouse_in(bounds)
       local handle_h = dp(hovering and 24 or 22)
       draw_box(ass, cx - handle_w / 2, track_y - handle_h / 2,
         cx + handle_w / 2, track_y + handle_h / 2, handle_w / 2,
-        opts.accent_color, node.text_alpha)
+        theme.colors.accent, node.text_alpha)
     end
     node.presets = {}
     for _, value in ipairs({0.5, 1, 1.5, 2}) do
@@ -512,10 +519,10 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y, w = bounds.w, h = dp(56)}))
       draw_text(ass, bounds.x + bounds.w / 2, bounds.y + dp(82),
-        string.format("%.2fx", self.speed), 24, "#FFFFFF", self.text_alpha,
+        string.format("%.2fx", self.speed), 24, theme.colors.text, self.text_alpha,
         default_text_font)
       local slider_y, button_size = bounds.y + dp(98), dp(36)
       draw_node(self.decrease, ass, Rect({
@@ -637,10 +644,10 @@ end
       function item:draw(ass, bounds)
         if node.interactive and mouse_in(bounds) then
           draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-            bounds.h / 2, "#FFFFFF", node.hover_alpha)
+            bounds.h / 2, theme.colors.text, node.hover_alpha)
         end
         draw_text(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-          self.text, 26, "#FFFFFF", node.text_alpha, default_text_font)
+          self.text, 26, theme.colors.text, node.text_alpha, default_text_font)
       end
       return item
     end
@@ -658,11 +665,11 @@ end
     function node:measure(parent) return {w = parent.w, h = dp(44)} end
     function node:draw(ass, bounds)
       draw_text(ass, bounds.x + dp(16), bounds.y + bounds.h / 2,
-        self.label, 21, "#FFFFFF", self.text_alpha, default_text_font, 4)
+        self.label, 21, theme.colors.text, self.text_alpha, default_text_font, 4)
       local plus = Rect({x = bounds.x2 - dp(42), y = bounds.y + dp(5), w = dp(34), h = dp(34)})
       local minus = Rect({x = plus.x - dp(42), y = plus.y, w = dp(34), h = dp(34)})
       draw_text(ass, minus.x - dp(8), bounds.y + bounds.h / 2,
-        self.value, 19, "#CAC4D0", self.secondary_alpha, default_text_font, 6)
+        self.value, 19, theme.colors.secondary_text, self.secondary_alpha, default_text_font, 6)
       draw_node(self.decrease, ass, minus)
       draw_node(self.increase, ass, plus)
     end
@@ -801,7 +808,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y, w = bounds.w, h = dp(56)}))
       local rows = {self.delay, self.font_size_row, self.height_row,
         self.secondary_height_row, self.border, self.color_row, self.font_row}
@@ -918,7 +925,7 @@ end
     function node:draw(ass, bounds)
       local hovered = self.interactive and mouse_in(bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        bounds.h / 2, self.selected and opts.accent_color or "#FFFFFF",
+        bounds.h / 2, self.selected and theme.colors.accent or theme.colors.text,
         self.selected and self.selected_alpha or (hovered and self.hover_alpha or "D8"))
       local icon = self.item.icon
       if icon then
@@ -927,13 +934,13 @@ end
         local group_width = icon_size + gap + label_width
         local start_x = bounds.x + (bounds.w - group_width) / 2
         draw_icon(ass, start_x + icon_size / 2,
-          bounds.y + bounds.h / 2, icon, "#FFFFFF", 20, self.text_alpha)
+          bounds.y + bounds.h / 2, icon, theme.colors.text, 20, self.text_alpha)
         draw_text(ass, start_x + icon_size + gap, bounds.y + bounds.h / 2,
-          self.item.label, 19, "#FFFFFF", self.text_alpha,
+          self.item.label, 19, theme.colors.text, self.text_alpha,
           default_text_font, 4)
       else
         draw_text(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-          self.item.label, 19, "#FFFFFF", self.text_alpha,
+          self.item.label, 19, theme.colors.text, self.text_alpha,
           default_text_font, nil, false, false)
       end
     end
@@ -988,7 +995,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local inset, gap = dp(8), dp(8)
@@ -1083,7 +1090,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local inset, gap = dp(8), dp(8)
@@ -1198,7 +1205,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local rows = {
@@ -1298,7 +1305,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local y = bounds.y + dp(60)
@@ -1353,16 +1360,13 @@ end
 
   -- replaces material-osc's equalizer in af; a flat one is removed
   local function set_eq(gains)
-    local filters, flat = {}, true
+    local filters, entries = {}, eq_entries(gains)
     for _, filter in ipairs(mp.get_property_native("af") or {}) do
       if filter.label ~= EQ_LABEL then filters[#filters + 1] = filter end
     end
-    for index = 1, #eq_bands do
-      if (gains[index] or 0) ~= 0 then flat = false end
-    end
-    if not flat then
+    if entries ~= eq_entries({}) then
       filters[#filters + 1] = {name = "lavfi", label = EQ_LABEL, params = {
-        graph = "firequalizer=gain_entry='" .. eq_entries(gains) .. "'"}}
+        graph = "firequalizer=gain_entry='" .. entries .. "'"}}
     end
     mp.set_property_native("af", filters)
   end
@@ -1416,9 +1420,9 @@ end
     function node:draw(ass, bounds)
       local x = bounds.x + bounds.w / 2
       draw_text(ass, x, bounds.y + dp(11), self.gain == 0 and "0" or
-        string.format("%+d", self.gain), 17, "#CAC4D0", self.secondary_alpha,
+        string.format("%+d", self.gain), 17, theme.colors.secondary_text, self.secondary_alpha,
         default_text_font, 5)
-      draw_text(ass, x, bounds.y2 - dp(11), band.label, 17, "#CAC4D0",
+      draw_text(ass, x, bounds.y2 - dp(11), band.label, 17, theme.colors.secondary_text,
         self.secondary_alpha, default_text_font, 5)
       self.track_top, self.track_bottom = bounds.y + dp(32), bounds.y2 - dp(32)
       local half = (self.track_bottom - self.track_top) / 2
@@ -1426,15 +1430,15 @@ end
       local y = zero - half * self.gain / 12
       local track_w = dp(4)
       draw_rect(ass, x - track_w / 2, self.track_top, x + track_w / 2,
-        self.track_bottom, "#FFFFFF", self.inactive_alpha)
+        self.track_bottom, theme.colors.text, self.inactive_alpha)
       -- filled from 0 dB to the gain, with a tick at 0 dB
       draw_rect(ass, x - track_w / 2, math.min(y, zero), x + track_w / 2,
-        math.max(y, zero), "#FFFFFF", self.text_alpha)
+        math.max(y, zero), theme.colors.text, self.text_alpha)
       draw_rect(ass, x - dp(8), zero - dp(1), x + dp(8), zero + dp(1),
-        "#CAC4D0", self.secondary_alpha)
+        theme.colors.secondary_text, self.secondary_alpha)
       local handle_h = self.dragging and dp(2) or dp(4)
       draw_rect(ass, x - dp(12), y - handle_h / 2, x + dp(12), y + handle_h / 2,
-        "#FFFFFF", self.text_alpha)
+        theme.colors.text, self.text_alpha)
     end
     return node
   end
@@ -1508,7 +1512,7 @@ end
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       draw_node(self.preset_row, ass, Rect({x = bounds.x + dp(8), y = bounds.y + dp(60),
@@ -1525,11 +1529,15 @@ end
     return node
   end
 
+  -- evens out quiet dialogue and loud scenes; the label lets material-osc find
+  -- and toggle its own filter without touching filters from mpv.conf
+  local NORMALIZE_FILTER = "@mosc-normalize:dynaudnorm=f=75:g=25:p=0.55"
+
   local function AudioSettingsPopup(on_back)
     local node = {
-      width = dp(320), height = dp(200), interactive = false,
+      width = dp(320), height = dp(244), interactive = false,
       panel_alpha = "00", text_alpha = "00", secondary_alpha = "00",
-      hover_alpha = "00", delay = 0, device = "", equalizer = "Off",
+      hover_alpha = "00", delay = 0, device = "", normalize = false, equalizer = "Off",
       modifier = Modifier():clickable({
         name = "audio-settings-panel", enabled = false, on_click = function() end
       })
@@ -1546,6 +1554,7 @@ end
         mp.set_property_number("audio-delay", services.audio_defaults.delay)
         mp.set_property("audio-device", services.audio_defaults.device)
         set_eq({})
+        if node.normalize then mp.commandv("af", "remove", "@mosc-normalize") end
       end
     })
     node.delay_row = SubtitleAdjustRow("audio-settings-delay", "Delay",
@@ -1554,6 +1563,8 @@ end
       function() set_settings_page("audio_devices") end)
     node.equalizer_row = SettingsActionRow("audio-settings-equalizer", "equalizer",
       function() set_settings_page("audio_eq") end)
+    node.normalize_row = SettingsActionRow("audio-settings-normalize", "graphic_eq",
+      function() mp.commandv("af", "toggle", NORMALIZE_FILTER) end)
     function node:update(props)
       update_fields(self, props)
       self.modifier.fixed_width, self.modifier.fixed_height = self.width, self.height
@@ -1568,17 +1579,20 @@ end
       self.device_row:update(common)
       common.label, common.value = "Equalizer", self.equalizer
       self.equalizer_row:update(common)
+      common.label, common.value = "Normalize volume", self.normalize and "On" or "Off"
+      self.normalize_row:update(common)
     end
     function node:measure(parent)
       return apply_modifier_size(self.modifier, {w = self.width, h = self.height}, parent)
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = dp(56)}))
       local y = bounds.y + dp(60)
-      for _, row in ipairs({self.delay_row, self.device_row, self.equalizer_row}) do
+      for _, row in ipairs({self.delay_row, self.device_row, self.equalizer_row,
+          self.normalize_row}) do
         draw_node(row, ass, Rect({x = bounds.x + dp(8), y = y,
           w = bounds.w - dp(16), h = dp(44)}))
         y = y + dp(44)
@@ -1842,6 +1856,12 @@ end
         self.video_hdr:update(page_props)
       elseif settings_state.page == "audio_settings" then
         page_props.delay, page_props.device = self.audio_delay, self.audio_device
+        page_props.normalize = false
+        for _, filter in ipairs(self.audio_filters or {}) do
+          if filter.label == "mosc-normalize" and filter.enabled ~= false then
+            page_props.normalize = true
+          end
+        end
         local gains = eq_gains_from(self.audio_filters)
         local name = eq_preset_name(gains)
         page_props.equalizer = name == "Flat" and "Off" or name
@@ -1899,7 +1919,7 @@ end
         return
       end
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       push_clip(bounds)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y, w = bounds.w, h = dp(56)}))
       local y = bounds.y + dp(64)
@@ -1995,7 +2015,7 @@ end
     end
     return PopupHost({
       name = "settings-dialog", state = settings_state,
-      anchor_name = "settings-button",
+      anchor_name = "settings-button", end_at_edge = true,
       opacity_animation = settings_state.fade,
       morph = true,
       on_close = close_from_backdrop,
@@ -2042,7 +2062,7 @@ end
           settings_state.page == "video_aspect" then desired_h = dp(164)
         elseif settings_state.page == "video_shaders" and item_count == 0 then
           desired_h = dp(116)
-        elseif settings_state.page == "audio_settings" then desired_h = dp(200)
+        elseif settings_state.page == "audio_settings" then desired_h = dp(244)
         elseif settings_state.page == "audio_eq" then desired_h = dp(360)
         else
           local has_footer = settings_state.page == "subtitles" or

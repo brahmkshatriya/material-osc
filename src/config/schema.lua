@@ -1,3 +1,5 @@
+local theme = require "src.config.theme"
+
 local schema = {}
 
 local function number(options)
@@ -32,6 +34,20 @@ local function csv(pattern)
   end
 end
 
+-- Color options: six-digit hex, optionally quoted, or "system" for the
+-- Windows accent color.
+local function color(default)
+  return function(value)
+    local text = tostring(value or ""):gsub("%s", ""):lower()
+    if text == "system" then return "system" end
+    local r, g, b = text:match("^#?(%x%x)(%x%x)(%x%x)$")
+    if r then return ("#" .. r .. g .. b):upper() end
+    r, g, b = text:match("^#?(%x)(%x)(%x)$")
+    if r then return ("#" .. r .. r .. g .. g .. b .. b):upper() end
+    return default
+  end
+end
+
 local definitions = {
   {name = "dpi_scale", default = "auto", group = "appearance"},
   {name = "vidscale", default = "no", group = "appearance",
@@ -40,7 +56,10 @@ local definitions = {
     normalize = number({default = 720, min = 100})},
   {name = "vidscale_min", default = 0.35, group = "appearance",
     normalize = number({default = 0.35, min = 0.1, max = 1})},
-  {name = "accent_color", default = "#00bbff", group = "appearance"},
+  {name = "accent_color", default = theme.accent_default, group = "appearance",
+    normalize = color(theme.accent_default),
+    comment = "# Seekbar progress, toggles and selections; 'system' = Windows accent;" ..
+      " the rest of the palette is derived from it (Material You Tonal Spot)"},
   {name = "context_menu", default = true, group = "appearance"},
   {name = "tooltip", default = true, group = "appearance"},
   {name = "show_mini_seekbar", default = false, group = "appearance"},
@@ -84,6 +103,7 @@ local definitions = {
     end},
   {name = "temporary_speed", default = 2, group = "behavior",
     normalize = number({default = 2, min = 0.01})},
+  {name = "edge_hold_speed", default = true, group = "behavior"},
   {name = "show_remaining_time", default = false, group = "behavior"},
   {name = "adjust_time_with_speed", default = true, group = "behavior"},
   {name = "adjust_subtitle_position", default = true, group = "behavior"},

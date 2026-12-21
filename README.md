@@ -65,7 +65,7 @@ material-osc can be customized with a `material-osc.conf` file in mpv's
 | `vidscale` | `no` | `no`, `shrink`, `yes` | Scales the interface with the window height. `shrink` scales it down in windows shorter than `vidscale_reference`, `yes` also scales it up, and `no` keeps a fixed size. |
 | `vidscale_reference` | `720` | Pixels, `100` or more | Window height at which the interface is shown at its normal size. |
 | `vidscale_min` | `0.35` | `0.1`–`1` | Smallest scale factor `vidscale` can reach. |
-| `accent_color` | `"#00bbff"` | Quoted six-digit RGB color, or `system` | Sets the seekbar, selections, toggles, and other highlighted elements. `system` follows the Windows accent color, read when mpv starts; elsewhere it uses the default. |
+| `accent_color` | `"#00bbff"` | Quoted six-digit RGB color, or `system` | The seed color: the seekbar, selections and toggles use it as-is, and the whole palette is derived from it. system follows the Windows accent color, read when mpv starts. |
 | `context_menu` | `yes` | `yes`, `no` | Enables the material-osc context menu. When disabled, right-click and menu-key bindings remain available to mpv and other scripts. |
 | `tooltip` | `yes` | `yes`, `no` | Enables tooltips for controls. |
 | `show_mini_seekbar` | `no` | `yes`, `no` | Keeps a 1dp playback-progress line at the bottom while the main controls are hidden. |
@@ -112,7 +112,8 @@ aspect ratio, and disables automatic window resizing between files; see
 | `precise_strip` | `yes` | `yes`, `no` | Shows a filmstrip of thumbnails below the seekbar while seeking precisely. |
 | `precise_strip_height` | `96` | Pixels, `40`–`240` | Sets the filmstrip height. |
 | `live_edge_offset_seconds` | `2` | Non-negative seconds or `-1` | After a live stream resumes from pausing or buffering, seeks this far behind the live edge. Set to `-1` to disable automatic catch-up. |
-| `temporary_speed` | `2` | Playback rate greater than `0` | Sets the speed used while the `hold-double-speed` binding is held. |
+| `temporary_speed` | `2` | Playback rate greater than `0` | Sets the speed used while the `hold-double-speed` binding, or the right edge of the video with `edge_hold_speed`, is held. |
+| `edge_hold_speed` | `yes` | `yes`, `no` | With `yes`, plays at `temporary_speed` while the right edge of the video is held; a click still seeks. With `no`, the right edge only seeks, like the left. |
 | `show_remaining_time` | `no` | `yes`, `no` | Shows remaining time instead of elapsed time by default. The time display remains clickable to toggle modes. |
 | `adjust_time_with_speed` | `yes` | `yes`, `no` | Adjusts elapsed, remaining, and total displayed time for the current playback speed. |
 | `adjust_subtitle_position` | `yes` | `yes`, `no` | Moves bottom-aligned subtitles above the OSC while it is visible. Set to `no` to preserve mpv's configured `sub-pos`. |

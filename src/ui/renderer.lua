@@ -1,4 +1,5 @@
 local renderer = {}
+local theme = require "src.config.theme"
 
 function renderer.new(args)
   local runtime, opts = args.runtime, args.opts
@@ -253,7 +254,7 @@ function renderer.new(args)
     ass:append(string.format(
       "{\\bord0\\shad0\\fs%d\\fn%s%s%s\\1c&H%s&\\1a&H%s&}",
       self:scale_font(size or 22), font or self.default_text_font,
-      font_weight, typography, self:ass_color(color or "#FFFFFF"),
+      font_weight, typography, self:ass_color(color or theme.colors.text),
       rendered_alpha))
     append_clip(ass, clip_bounds)
     ass:append(escape_ass(value))
@@ -279,9 +280,10 @@ function renderer.new(args)
   end
 
   function service:draw_icon(ass, x, y, icon, color, size, alpha,
-      ignore_controller_fade, clip_bounds)
+      ignore_controller_fade, clip_bounds, style)
     self:draw_text(ass, x, y, icon, size or self.icon_text_size, color, alpha,
-      "Material Symbols Rounded", nil, nil, ignore_controller_fade, clip_bounds)
+      "Material Symbols Rounded", nil, nil, ignore_controller_fade, clip_bounds,
+      style)
   end
 
   return service
