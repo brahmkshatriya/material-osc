@@ -248,10 +248,28 @@ function playlist.new(services, trailing)
       "File(s)", services.player.append_media_files)
     node.add_link = AddMediaButton("playlist-add-link", "link",
       "Link", services.player.append_media_link)
+    -- each order's icon, tooltip and the one after it; the open playlist's is
+    -- the configured one until it's changed here
+    local sorts = {name = {"sort_by_alpha", "Sort: Name", "newest"},
+      newest = {"update", "Sort: Newest First", "oldest"},
+      oldest = {"history", "Sort: Oldest First", "name"}}
+    local function sort()
+      return sorts[playlist_state.sort or services.config.opts.directory_playlist_sort]
+    end
+    node.sort = FooterButton("playlist-sort", "sort_by_alpha", "Sort: Name",
+      function()
+        playlist_state.sort = sort()[3]
+        services.player.sort_playlist(playlist_state.sort)
+        render()
+      end, nil, true, 28)
     node.shuffle = FooterButton("playlist-shuffle", "shuffle", "Shuffle",
       function()
         local shuffled = playlist_state.shuffled == true
         mp.commandv(shuffled and "playlist-unshuffle" or "playlist-shuffle")
+        -- unshuffling brings back the order the files were added in
+        if shuffled and playlist_state.sort then
+          services.player.sort_playlist(playlist_state.sort)
+        end
         playlist_state.shuffled = not shuffled
         render()
       end, nil, true, 28)
@@ -287,6 +305,9 @@ function playlist.new(services, trailing)
           (loop_mode == "all" and "Loop: Playlist" or "Loop: Off"),
         alpha = alpha(opacity)
       })
+      self.sort:update({icon = sort()[1], tooltip = sort()[2], alpha = alpha(opacity)})
+      -- a shuffled playlist has no order to pick
+      self.sort.modifier.pointer_enabled = interactive and not snapshot.playlist_shuffled
       self.shuffle.modifier.pointer_enabled = interactive
       self.loop.modifier.pointer_enabled = interactive
       self.add_files:update(opacity, interactive)
@@ -385,6 +406,10 @@ function playlist.new(services, trailing)
       local loop_x = footer.x2 - dp(5) - button_size.w
       draw_rect(ass, footer.x, footer.y, footer.x2,
         footer.y + dp(1), theme.colors.text, alpha(self.opacity * 0.16))
+      if not self.snapshot.playlist_shuffled then
+        draw_node(self.sort, ass, Rect({x = loop_x - button_size.w * 2,
+          y = button_y, w = button_size.w, h = button_size.h}))
+      end
       draw_node(self.shuffle, ass, Rect({x = loop_x - button_size.w - button_gap,
         y = button_y,
         w = button_size.w, h = button_size.h}))

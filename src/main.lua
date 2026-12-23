@@ -1084,6 +1084,7 @@ local services = {
     open_media_link = media_loader.open_link,
     append_media_files = media_loader.append_files,
     append_media_link = media_loader.append_link,
+    sort_playlist = function(mode) directory_playlist:sort(mode) end,
     open_subtitle_file_picker = open_subtitle_file_picker,
     open_subtitle_link_picker = open_subtitle_link_picker,
     open_secondary_subtitle_file_picker = open_secondary_subtitle_file_picker,
