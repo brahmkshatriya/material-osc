@@ -15,6 +15,42 @@ I would say, you should fuck around and find out!
 
 https://github.com/user-attachments/assets/65046da7-7d9e-4492-9e93-47650b8fc484
 
+## Installation
+
+See [INSTALLATION.md](INSTALLATION.md) or grab `material-osc.zip` from the [latest release](https://github.com/brahmkshatriya/material-osc/releases/latest).
+
+<details>
+<summary>Nix / NixOS (Flake & Home Manager)</summary>
+
+Try `material-osc` directly without installing:
+
+```bash
+nix run github:brahmkshatriya/material-osc -- path/to/video.mp4
+```
+
+To install declaratively with **Home Manager**:
+
+```nix
+# flake.nix
+inputs.material-osc = {
+  url = "github:brahmkshatriya/material-osc";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# home.nix
+programs.mpv = {
+  enable = true;
+  scripts = [
+    inputs.material-osc.packages.${pkgs.stdenv.hostPlatform.system}.default
+    pkgs.mpvScripts.thumbfast
+  ];
+};
+```
+
+Or via the flake overlay (`inputs.material-osc.overlays.default`), which exposes `pkgs.mpvScripts.material-osc`.
+
+</details>
+
 ## Configuration
 
 material-osc can be customized with a `material-osc.conf` file in mpv's
@@ -29,7 +65,7 @@ material-osc can be customized with a `material-osc.conf` file in mpv's
 | `vidscale` | `no` | `no`, `shrink`, `yes` | Scales the interface with the window height. `shrink` scales it down in windows shorter than `vidscale_reference`, `yes` also scales it up, and `no` keeps a fixed size. |
 | `vidscale_reference` | `720` | Pixels, `100` or more | Window height at which the interface is shown at its normal size. |
 | `vidscale_min` | `0.35` | `0.1`–`1` | Smallest scale factor `vidscale` can reach. |
-| `accent_color` | `"#00bbff"` | Quoted six-digit RGB color, or `system` | Sets the seekbar, selections, toggles, and other highlighted elements. `system` follows the Windows accent color, read when mpv starts; elsewhere it uses the default. |
+| `accent_color` | `"#00bbff"` | Quoted six-digit RGB color, or `system` | The seed color: the seekbar, selections and toggles use it as-is, and the whole palette is derived from it. system follows the Windows accent color, read when mpv starts. |
 | `context_menu` | `yes` | `yes`, `no` | Enables the material-osc context menu. When disabled, right-click and menu-key bindings remain available to mpv and other scripts. |
 | `tooltip` | `yes` | `yes`, `no` | Enables tooltips for controls. |
 | `show_mini_seekbar` | `no` | `yes`, `no` | Keeps a 1dp playback-progress line at the bottom while the main controls are hidden. |
@@ -64,6 +100,7 @@ aspect ratio, and disables automatic window resizing between files; see
 | --- | --- | --- | --- |
 | `mouse_timeout` | `2` | Seconds; `0` disables timeout | Controls how long the UI remains visible after pointer activity. |
 | `show_on_mouse_move` | `no` | `yes`, `no` | With `yes`, movement anywhere reveals the UI. With `no`, use the bottom edge for playback controls or the top edge for window controls. |
+| `keep_controls_on_hover` | `no` | `yes`, `no` | With `yes`, the controls stay up while the pointer rests on them instead of hiding after `mouse_timeout`. |
 | `single_click_actions_enabled` | `yes` | `yes`, `no` | Enables single-click play/pause and left/right edge seeking. Double-click fullscreen remains available when disabled. |
 | `drag_border` | `16` | Pixels; `0` disables the band | Width of the band along the window edges that drags the window, also over controls. Elsewhere the window drags from empty space and the video, but not from buttons, sliders or open menus. |
 | `seeking_zone_percentage` | `15` | `0`–`50` | Sets each fast-seek zone's width as a percentage of the window. |
@@ -76,11 +113,12 @@ aspect ratio, and disables automatic window resizing between files; see
 | `precise_strip` | `yes` | `yes`, `no` | Shows a filmstrip of thumbnails below the seekbar while seeking precisely. |
 | `precise_strip_height` | `96` | Pixels, `40`–`240` | Sets the filmstrip height. |
 | `live_edge_offset_seconds` | `2` | Non-negative seconds or `-1` | After a live stream resumes from pausing or buffering, seeks this far behind the live edge. Set to `-1` to disable automatic catch-up. |
-| `temporary_speed` | `2` | Playback rate greater than `0` | Sets the speed used while the `hold-double-speed` binding is held. |
+| `temporary_speed` | `2` | Playback rate greater than `0` | Sets the speed used while the `hold-double-speed` binding, or the right edge of the video with `edge_hold_speed`, is held. |
+| `edge_hold_speed` | `yes` | `yes`, `no` | With `yes`, plays at `temporary_speed` while the right edge of the video is held; a click still seeks. With `no`, the right edge only seeks, like the left. |
 | `show_remaining_time` | `no` | `yes`, `no` | Shows remaining time instead of elapsed time by default. The time display remains clickable to toggle modes. |
 | `adjust_time_with_speed` | `yes` | `yes`, `no` | Adjusts elapsed, remaining, and total displayed time for the current playback speed. |
 | `adjust_subtitle_position` | `yes` | `yes`, `no` | Moves bottom-aligned subtitles above the OSC while it is visible. Set to `no` to preserve mpv's configured `sub-pos`. |
-| `max_volume_percentage` | `150` | Percentage; minimum `100` | Sets mpv's upper volume limit and the OSC volume range. Left at its default, material-osc preserves mpv's configured `volume-max` instead; set this explicitly to override it. |
+| `max_volume_percentage` | `0` | `0`, or a percentage; minimum `100` | Sets mpv's upper volume limit and the OSC volume range. `0` keeps mpv's configured `volume-max` (130 unless set in `mpv.conf`). |
 | `guessit` | `yes` | `yes`, `no` | Cleans up local filenames into titles with Python's `guessit` when it is installed. See [Optional media-title parsing](#optional-media-title-parsing). |
 
 </details>

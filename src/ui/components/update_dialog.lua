@@ -1,4 +1,5 @@
 local update_dialog = {}
+local theme = require "src.config.theme"
 
 function update_dialog.new(services)
   local state, ui, updater = services.state.update, services.ui, services.updater
@@ -16,13 +17,13 @@ function update_dialog.new(services)
     function node:draw(ass, bounds)
       if self.filled then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, bounds.h / 2,
-          services.config.opts.accent_color, "00", true)
+          theme.colors.accent, "00", true)
       elseif mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, bounds.h / 2,
-          "#FFFFFF", "DD", true)
+          theme.colors.text, "DD", true)
       end
       draw_text(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-        self.label, 20, self.filled and "#001F28" or "#FFFFFF", "00",
+        self.label, 20, self.filled and theme.colors.on_accent or theme.colors.text, "00",
         ui.default_text_font, 5, false, true)
     end
     return node
@@ -93,13 +94,13 @@ function update_dialog.new(services)
   function node:draw(ass, bounds)
     if not state.open then return end
     register(self.backdrop, bounds)
-    draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, 0, "#000000", alpha(0.56), true)
+    draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, 0, theme.colors.background, alpha(0.56), true)
 
     local width = math.max(dp(300), math.min(dp(500), bounds.w - dp(32)))
     local height = math.max(dp(300), math.min(dp(430), bounds.h - dp(32)))
     local panel = Rect({x = bounds.x + (bounds.w - width) / 2,
       y = bounds.y + (bounds.h - height) / 2, w = width, h = height})
-    draw_box(ass, panel.x, panel.y, panel.x2, panel.y2, dp(28), "#111416", "00", true)
+    draw_box(ass, panel.x, panel.y, panel.x2, panel.y2, dp(28), theme.colors.surface_1, "00", true)
     local padding, gap = dp(8), dp(8)
     local release_size = dp(34)
     local release_bounds = Rect({
@@ -111,11 +112,11 @@ function update_dialog.new(services)
     if mouse_in(release_bounds) then
       draw_box(ass, release_bounds.x, release_bounds.y,
         release_bounds.x2, release_bounds.y2, release_bounds.h / 2,
-        "#FFFFFF", "DD", true)
+        theme.colors.text, "DD", true)
     end
     draw_icon(ass, release_bounds.x + release_bounds.w / 2,
       release_bounds.y + release_bounds.h / 2,
-      "open_in_new", "#FFFFFF", 20, "00", true)
+      "open_in_new", theme.colors.text, 20, "00", true)
     local header_y, header_h = panel.y + padding, dp(42)
     local header_center_y = header_y + header_h / 2
     local header_text = state.done and "material-osc updated" or
@@ -130,22 +131,22 @@ function update_dialog.new(services)
       header_separator_width + header_version_width
     local header_x = panel.x + (panel.w - header_group_width) / 2
     draw_icon(ass, header_x + header_icon_size / 2, header_center_y,
-      state.done and "check_circle" or "system_update_alt", "#FFFFFF",
+      state.done and "check_circle" or "system_update_alt", theme.colors.text,
       22, "00", true)
     draw_text(ass, header_x + header_icon_size + gap, header_center_y,
-      header_text, 25, "#FFFFFF", "00", ui.default_text_font, 4, false, true)
+      header_text, 25, theme.colors.text, "00", ui.default_text_font, 4, false, true)
     if header_version ~= "" then
       local suffix_x = header_x + header_icon_size + gap + header_text_width
       draw_text(ass, suffix_x, header_center_y, header_separator, 25,
-        "#FFFFFF", "00", ui.default_text_font, 4, false, true)
+        theme.colors.text, "00", ui.default_text_font, 4, false, true)
       draw_text(ass, suffix_x + header_separator_width, header_center_y,
         header_version, 25,
-        "#FFFFFF", "00", ui.default_text_font, 4, true, true)
+        theme.colors.text, "00", ui.default_text_font, 4, true, true)
       local underline_x = suffix_x + header_separator_width
       local underline_y = header_center_y + dp(14)
       draw_box(ass, underline_x, underline_y,
         underline_x + header_version_width, underline_y + dp(1.5),
-        dp(0.75), "#FFFFFF", "00", true)
+        dp(0.75), theme.colors.text, "00", true)
     end
 
     local button_h = dp(42)
@@ -177,7 +178,7 @@ function update_dialog.new(services)
     for index = state.scroll_index + 1, last_line do
       draw_text(ass, note_bounds.x, note_y +
         (index - state.scroll_index - 1) * line_height, lines[index], note_size,
-        state.error and "#FFB4AB" or "#E2E2E6", "00", ui.default_text_font, 7,
+        state.error and theme.colors.error or theme.colors.text, "00", ui.default_text_font, 7,
         false, true, note_bounds)
     end
     if node.max_scroll > 0 then
@@ -187,9 +188,9 @@ function update_dialog.new(services)
       local thumb_y = note_bounds.y + (track_h - thumb_h) *
         state.scroll_index / node.max_scroll
       draw_box(ass, track_x, note_bounds.y, track_x + dp(3), note_bounds.y2,
-        dp(1.5), "#FFFFFF", "D8", true)
+        dp(1.5), theme.colors.text, "D8", true)
       draw_box(ass, track_x, thumb_y, track_x + dp(3), thumb_y + thumb_h,
-        dp(1.5), "#CAC4D0", "44", true)
+        dp(1.5), theme.colors.secondary_text, "44", true)
     end
 
     do
@@ -205,17 +206,17 @@ function update_dialog.new(services)
       local box_y = toggle_bounds.y + (toggle_bounds.h - box_size) / 2
       local checked = state.done and state.disable_auto_update or state.dont_ask
       draw_box(ass, box_x, box_y, box_x + box_size, box_y + box_size, dp(5),
-        checked and services.config.opts.accent_color or "#111416", "00", true)
+        checked and theme.colors.accent or theme.colors.surface_1, "00", true)
       if not checked then
         draw_box(ass, box_x, box_y, box_x + box_size, box_y + box_size, dp(5),
-          "#CAC4D0", "88", true)
+          theme.colors.secondary_text, "88", true)
       else
         draw_icon(ass, box_x + box_size / 2, box_y + box_size / 2,
-          "check", "#001F28", 18, "00", true)
+          "check", theme.colors.on_accent, 18, "00", true)
       end
       draw_text(ass, box_x + box_size + gap, toggle_bounds.y + toggle_bounds.h / 2,
         state.done and "Disable automatic updates" or "Don’t ask again",
-        20, "#FFFFFF", "00", ui.default_text_font, 4, false, true)
+        20, theme.colors.text, "00", ui.default_text_font, 4, false, true)
     end
 
     if state.done then

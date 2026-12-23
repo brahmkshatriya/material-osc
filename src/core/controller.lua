@@ -63,7 +63,10 @@ function controller.new(args)
       end
       runtime.controller.hide_deadline = nil
       self:update_mouse()
-      if self:interaction_requires_visibility() then
+      -- with keep_controls_on_hover, stay up while the pointer rests on the
+      -- controls, not only while something is being dragged or a menu is open
+      local hovered = opts.keep_controls_on_hover and self:should_show_at_pointer()
+      if hovered or self:interaction_requires_visibility() then
         self:arm_hide_timer()
         return
       end
@@ -423,6 +426,9 @@ function controller.new(args)
         args.precise_seek:end_scrub()
       end
       runtime.pointer.precise_scrub = nil
+      -- a press that never gets its release (focus lost) still ends a hold
+      local active = runtime.pointer.active
+      if active and active.on_cancel then active.on_cancel(active) end
       runtime.pointer.active = nil
       hold_window_dragging(false)
       runtime.pointer.pending_click = nil
@@ -479,7 +485,8 @@ function controller.new(args)
       local state = runtime[name]
       if state.open and state.bounds and args.mouse_in(state.bounds) and
         (name ~= "settings" or state.page == "video" or state.page == "audio" or
-          state.page == "subtitles" or state.page == "auto_captions") then
+          state.page == "subtitles" or state.page == "auto_captions" or
+          state.page == "audio_devices") then
         state.scroll_index = math.max(0, state.scroll_index + direction)
         args.render(); self:show()
         return true

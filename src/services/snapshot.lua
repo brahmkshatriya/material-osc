@@ -1,6 +1,8 @@
 local snapshot = {}
 
 local channel_names = {[1] = "Mono", [2] = "Stereo", [6] = "5.1", [8] = "7.1"}
+-- transfer curves of HDR video, from video-params/gamma
+local hdr_transfer = {pq = true, hlg = true}
 
 -- mpv's layout name when the container states one ("5.1(side)" -> "5.1"),
 -- otherwise the usual layout for the channel count
@@ -183,6 +185,7 @@ function snapshot.reader(deps)
           label = label,
           language = track.lang,
           height = tonumber(track["demux-h"]),
+          fps = tonumber(track["demux-fps"]),
           details = technical_details(track, "video")
         }
         if track.albumart == true or track.image == true then
@@ -231,16 +234,35 @@ function snapshot.reader(deps)
     if runtime.ytdl.active and #runtime.ytdl.items > 0 then
       local native_video_items = video_items
       video_items = runtime.ytdl.items
+      -- a stream can offer one height at two frame rates (1080p 50 and 30
+      -- fps): the playing track's details go to the row with its height and
+      -- frame rate, else to the first row with its height
+      local function same_fps(a, b)
+        a, b = tonumber(a) or 0, tonumber(b) or 0
+        return a <= 0 or b <= 0 or math.floor(a + 0.5) == math.floor(b + 0.5)
+      end
+      local function details_row(native_item)
+        local by_height
+        for _, item in ipairs(video_items) do
+          if item.height == native_item.height then
+            if same_fps(item.fps, native_item.fps) then return item end
+            by_height = by_height or item
+          end
+        end
+        return by_height
+      end
       for _, item in ipairs(video_items) do
         for _, native_item in ipairs(native_video_items) do
           if item.height and native_item.height == item.height then
-            item.details = native_item.details
-            if (tonumber(item.fps) or 0) <= 0 then
-              local fps = native_item.details and
-                native_item.details:match("([%d%.]+) fps$")
-              item.fps = tonumber(fps) or item.fps
+            if details_row(native_item) == item then
+              item.details = native_item.details
+              if (tonumber(item.fps) or 0) <= 0 then
+                local fps = native_item.details and
+                  native_item.details:match("([%d%.]+) fps$")
+                item.fps = tonumber(fps) or item.fps
+              end
             end
-            item.label = friendly_quality_label(item.height, item.fps)
+            item.label = friendly_quality_label(item.height, item.fps, item.width)
             break
           end
         end
@@ -278,6 +300,15 @@ function snapshot.reader(deps)
       end
     end
 
+    local audio_device_items = {}
+    for _, device in ipairs(property_native("audio-device-list", {}) or {}) do
+      if type(device) == "table" and device.name then
+        audio_device_items[#audio_device_items + 1] = {
+          id = device.name, label = device.description or device.name
+        }
+      end
+    end
+
     return {
       duration = duration,
       position = position,
@@ -309,6 +340,12 @@ function snapshot.reader(deps)
       video_saturation = property_number("saturation", 0) or 0,
       video_rotation = property_number("video-rotate", 0) or 0,
       shader_items = shader_items,
+      video_is_hdr = hdr_transfer[(property_native("video-params", {}) or {}).gamma] == true,
+      video_hdr_values = {
+        ["tone-mapping"] = property("tone-mapping", "auto"),
+        ["gamut-mapping-mode"] = property("gamut-mapping-mode", "auto"),
+        ["hdr-compute-peak"] = property("hdr-compute-peak", "auto")
+      },
       max_volume_percentage = math.max(100,
         property_number("volume-max", max_volume_percentage) or
           max_volume_percentage),
@@ -319,6 +356,10 @@ function snapshot.reader(deps)
       secondary_subtitle_id = secondary_subtitle_id,
       audio_items = audio_items,
       audio_id = audio_id,
+      audio_delay = property_number("audio-delay", 0) or 0,
+      audio_device = property("audio-device", "auto") or "auto",
+      audio_device_items = audio_device_items,
+      audio_filters = property_native("af", {}) or {},
       chapter_name = chapter_name,
       time_text = displayed_time .. " / " .. format_time(displayed_duration),
       buffering = is_buffering(),

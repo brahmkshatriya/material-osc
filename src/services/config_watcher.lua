@@ -20,13 +20,17 @@ local function decode(value, default)
   return value
 end
 
+config_watcher.decode_value = decode
+
 function config_watcher.parse(contents, defaults)
   local values = {}
   for name, value in pairs(defaults) do values[name] = value end
   for line in (tostring(contents or "") .. "\n"):gmatch("(.-)\n") do
     local name, value = line:match("^%s*([%w_-]+)%s*=%s*(.-)%s*$")
     if name and defaults[name] ~= nil then
-      values[name] = decode(value, defaults[name])
+      -- inline comments: a " #" outside quotes starts one; hex colors keep
+      -- their "#" because nothing precedes it with a space
+      values[name] = decode(value:gsub("%s+#.*$", ""), defaults[name])
     end
   end
   return values

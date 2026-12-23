@@ -1,4 +1,3 @@
-local options = require "mp.options"
 local assdraw = require "mp.assdraw"
 local msg = require "mp.msg"
 local utils = require "mp.utils"
@@ -10,6 +9,8 @@ package.path = utils.join_path(script_dir, "../?.lua") .. ";" ..
   utils.join_path(script_dir, "?.lua") .. ";" .. package.path
 
 local config_schema = require "src.config.schema"
+local config_watcher_module = require "src.services.config_watcher"
+local theme = require "src.config.theme"
 local opts = config_schema.defaults()
 local option_defaults = config_schema.defaults()
 local options_update_handler
@@ -47,12 +48,45 @@ do -- a block keeps these out of main.lua's 200-local limit
     return values
   end
 end
-options.read_options(opts, "material-osc", function(changed)
-  normalize_option_values(opts)
-  if config_watcher then config_watcher:preserve(changed) end
-  if options_update_handler then options_update_handler(changed) end
-end)
+-- mp.options' parser keeps whitespace inside key names, so "key = value"
+-- lines are silently dropped; load the file with the watcher's parser and
+-- let command-line script-opts win on top.
+do
+  local path = mp.find_config_file("script-opts/material-osc.conf")
+  local file = path and io.open(path, "r")
+  if file then
+    local contents = file:read("*a")
+    file:close()
+    for name, value in pairs(config_watcher_module.parse(contents, opts)) do
+      opts[name] = value
+    end
+  end
+  local function apply_script_options(source)
+    local changed = {}
+    for key, value in pairs(source or {}) do
+      local name = key:match("^material-osc-(.+)$")
+      if name and opts[name] ~= nil then
+        local decoded = config_watcher_module.decode_value(value, opts[name])
+        if opts[name] ~= decoded then
+          opts[name] = decoded
+          changed[name] = true
+        end
+      end
+    end
+    return changed
+  end
+  apply_script_options(mp.get_property_native("options/script-opts"))
+  mp.observe_property("options/script-opts", "native", function(_, value)
+    local changed = apply_script_options(value)
+    if next(changed) then
+      normalize_option_values(opts)
+      if config_watcher then config_watcher:preserve(changed) end
+      if options_update_handler then options_update_handler(changed) end
+    end
+  end)
+end
 normalize_option_values(opts)
+theme.refresh(opts)
 
 local configured_hwdec = mp.get_property("hwdec", "no") or "no"
 local configured_video_sync =
@@ -96,7 +130,6 @@ local navigation_module = require "src.core.navigation"
 local menu_keyboard_module = require "src.core.menu_keyboard"
 local mpv_runtime_module = require "src.core.mpv_runtime"
 local timers_module = require "src.core.timers"
-local config_watcher_module = require "src.services.config_watcher"
 
 local compose_module = require "src.ui.compose"
 local context_menu_module = require "src.ui.components.context_menu"
@@ -435,9 +468,10 @@ local function create_app(services)
         local progress = ui.clamp(
           (state.snapshot.position or 0) / duration, 0, 1)
         services.ui.draw_box(ass, root.x, root.y2 - height,
-          root.x2, root.y2, 0, "#282828", services.ui.alpha(opacity * 0.7), true)
+          root.x2, root.y2, 0, theme.colors.track,
+          services.ui.alpha(opacity * 0.7), true)
         services.ui.draw_box(ass, root.x, root.y2 - height,
-          root.x + root.w * progress, root.y2, 0, opts.accent_color,
+          root.x + root.w * progress, root.y2, 0, theme.colors.accent,
           services.ui.alpha(opacity), true)
       end
     end
@@ -502,7 +536,7 @@ local function create_app(services)
     if not self.playlist_empty and self.no_video_opacity > 0 then
       local icon_size = math.min(root.w, root.h) * 0.34 / ui.dp(1)
       services.ui.draw_icon(ass, root.x + root.w / 2, root.y + root.h / 2,
-        "music_note_2", "#FFFFFF", icon_size,
+        "music_note_2", theme.colors.text, icon_size,
         services.ui.alpha(self.no_video_opacity), true)
     end
     ui.draw_node(self.empty_state, ass, root)
@@ -666,11 +700,8 @@ local text_intrinsic_width = text_metrics.width
 local truncate_utf8_to_width = text_metrics.truncate_to_width
 
 local configured_volume_max = mp.get_property_number("volume-max", 100) or 100
-local max_volume_percentage = configured_volume_max
-if opts.max_volume_percentage ~= option_defaults.max_volume_percentage then
-  max_volume_percentage = opts.max_volume_percentage
-end
-max_volume_percentage = math.max(100, max_volume_percentage)
+local max_volume_percentage = math.max(100, opts.max_volume_percentage > 0 and
+  opts.max_volume_percentage or configured_volume_max)
 mp.set_property_number("volume-max", max_volume_percentage)
 
 local ass_color = function(hex) return ui_renderer:ass_color(hex) end
@@ -885,7 +916,7 @@ local draw_icon = function(...) return ui_renderer:draw_icon(...) end
 local brand_logo = brand_logo_module.new({
   ass_color = function(color) return ui_renderer:ass_color(color) end,
   fade_alpha = function(value) return ui_renderer:fade_alpha(value) end,
-  color = function() return opts.accent_color end,
+  color = function() return theme.colors.accent end,
   now_ms = function() return mp.get_time() * 1000 end
 })
 local function draw_brand_logo(...)
@@ -896,7 +927,7 @@ local draw_loading_shape_morph = loading_indicator.new({
   started_ms = function() return runtime.loading.started_ms end,
   viewport = function() return runtime.viewport end,
   dp = dp,
-  color = function() return ass_color(opts.accent_color) end,
+  color = function() return ass_color(theme.colors.accent) end,
   alpha = ass_alpha_for_opacity
 })
 
@@ -925,6 +956,7 @@ draw_seekbar = seekbar_renderer_module.new({
   runtime = runtime, opts = opts, dp = dp, clamp = clamp,
   mouse_in = mouse_in, draw_rect = draw_rect, draw_box = draw_box,
   draw_boxes = draw_boxes,
+  draw_polygon = function(...) return ui_renderer:draw_polygon(...) end,
   seek_pos_from_mouse = seek_pos_from_mouse,
   draw_thumbnail_preview = draw_thumbnail_preview,
   sponsorblock_category_style = sponsorblock_module.category_style,
@@ -1053,6 +1085,7 @@ local services = {
     open_media_link = media_loader.open_link,
     append_media_files = media_loader.append_files,
     append_media_link = media_loader.append_link,
+    sort_playlist = function(mode) directory_playlist:sort(mode) end,
     open_subtitle_file_picker = open_subtitle_file_picker,
     open_subtitle_link_picker = open_subtitle_link_picker,
     open_secondary_subtitle_file_picker = open_secondary_subtitle_file_picker,
@@ -1082,6 +1115,11 @@ playback_indicator = playback_indicator_module.new({
 toast_service:bind(playback_indicator)
 services.playback_indicator = playback_indicator
 services.loading = {draw = draw_loading_shape_morph}
+-- audio settings at start (from mpv.conf, else mpv's defaults), for reset
+services.audio_defaults = {
+  delay = mp.get_property_number("audio-delay", 0),
+  device = mp.get_property("audio-device", "auto")
+}
 local temporary_speed = temporary_speed_module.new({
   state = runtime.temporary_speed,
   mp = mp,
@@ -1363,6 +1401,7 @@ controller = controller_module.new({
 })
 
 options_update_handler = function(changed)
+  theme.refresh(opts)
   if changed.show_remaining_time then
     runtime.time.show_remaining = opts.show_remaining_time
   end
@@ -1379,7 +1418,8 @@ options_update_handler = function(changed)
     app:update_video_presence(runtime.snapshot)
   end
   if changed.max_volume_percentage then
-    max_volume_percentage = opts.max_volume_percentage
+    max_volume_percentage = math.max(100, opts.max_volume_percentage > 0 and
+      opts.max_volume_percentage or configured_volume_max)
     services.config.max_volume_percentage = max_volume_percentage
     mp.set_property_number("volume-max", max_volume_percentage)
   end
@@ -1410,7 +1450,8 @@ options_update_handler = function(changed)
     changed.seeking_zone_percentage or changed.seek_step_seconds or
     changed.max_volume_percentage or changed.ontop_button or
     changed.info_button or changed.prev_next_beside_play or changed.vidscale or
-    changed.vidscale_reference or changed.vidscale_min then
+    changed.vidscale_reference or changed.vidscale_min or
+    changed.accent_color then
     recreate_app()
   end
   if changed.show_on_mouse_move then

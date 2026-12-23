@@ -171,7 +171,12 @@ function filesystem.new(args)
     if runtime.is_windows then path = self:normalize(path) end
     local command
     if runtime.is_windows then
-      command = options.reveal and {"explorer", "/select," .. path} or
+      -- the path is its own argument: one "/select,<path>" argument with a
+      -- space in it is quoted whole, and explorer opens Documents instead.
+      -- Explorer splits an unquoted path at commas, so a trailing space
+      -- (which it ignores) gets such a path quoted
+      local target = path:find(",", 1, true) and path .. " " or path
+      command = options.reveal and {"explorer", "/select,", target} or
         windows_command.powershell(
           "Start-Process -FilePath $argument1", {path})
     elseif runtime.is_macos then
@@ -182,6 +187,10 @@ function filesystem.new(args)
       command = {"xdg-open", destination}
     end
     return process:run_async(command, nil, function(ok, result)
+      -- explorer exits with 1 even when it worked; only failing to start counts
+      if runtime.is_windows and options.reveal then
+        ok = (tonumber(result.status) or -1) >= 0
+      end
       if callback then callback(ok, result, path) end
     end)
   end

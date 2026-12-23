@@ -1,0 +1,10 @@
+- Added Audio Settings in Settings: adjust audio delay, switch output devices, shape audio with a 5-band equalizer (including presets), and toggle Normalize volume.
+- The entire UI palette is now derived from a single `accent_color` seed color, including `accent_color=system` on Windows.
+- Show YouTube's "Most replayed" graph above the seekbar when hovering or dragging it.
+- Switch the playlist's sort order (Name, Newest First, Oldest First) directly from the playlist footer, and fixed folder playlists sorting by date when created by mpv.
+- Hold the right edge of the video to play at `temporary_speed` while a quick click still seeks; disable with `edge_hold_speed=no`.
+- Placed the pin button next to Picture-in-Picture, aligned the Settings panel with the controls' right edge, and animated the Settings gear when opening Settings.
+- Seek previews now hide the thumbnail, and then the time pill, when the window is too small for them.
+- Fixed `max_volume_percentage` not applying when set to `150` (the default is now `0` to keep mpv's `volume-max`), fixed Reveal in File Manager on Windows, showed per-row frame rates in quality details, and cached tooltip shortcut hints.
+
+- Thanks to @Salah242222 and @C10udburst for their contributions.
