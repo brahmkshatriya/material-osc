@@ -79,8 +79,10 @@ function mpv_runtime.new(args)
         break
       end
     end
+    -- the right edge's press-and-hold plays faster, and a move that starts a
+    -- window drag would cancel the press (mpv arms the drag on press)
     if not box or passthrough_hitboxes[box.name] or
-      tostring(box.name):match("^edge%-seek%-") or
+      (tostring(box.name):match("^edge%-seek%-") and not box.on_press) or
       not (box.on_press or box.on_click) then
       return true
     end
@@ -261,7 +263,11 @@ function mpv_runtime.new(args)
       {"glsl-shaders", "native"},
       {"sub-delay", "number"}, {"sub-font-size", "number"},
       {"sub-outline-size", "number"}, {"sub-color", "string"},
-      {"sub-font", "string"}, {"volume-max", "number"}
+      {"sub-font", "string"}, {"volume-max", "number"},
+      {"tone-mapping", "string"}, {"gamut-mapping-mode", "string"},
+      {"hdr-compute-peak", "string"},
+      {"audio-delay", "number"}, {"audio-device", "string"},
+      {"audio-device-list", "native"}, {"af", "native"}
     }) do
       local name = property[1]
       mp.observe_property(name, property[2], function(_, value)

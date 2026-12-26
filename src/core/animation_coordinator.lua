@@ -89,8 +89,10 @@ function animation_coordinator.new(args)
       runtime.controller.settled = false
       return "full"
     end
+    -- (the settings gear turns with its panel, on the controls' layer)
     if runtime.playlist.controls_opacity:is_running() or
-      runtime.controller.opacity:is_running() then
+      runtime.controller.opacity:is_running() or
+      runtime.settings.animation:is_running() then
       return "visual"
     end
     if runtime.window_controls.opacity:is_running() then

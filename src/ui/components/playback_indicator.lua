@@ -1,4 +1,5 @@
 local playback_indicator = {}
+local theme = require "src.config.theme"
 
 function playback_indicator.new(args)
   local state, mp, ui = args.state, args.mp, args.ui
@@ -7,7 +8,7 @@ function playback_indicator.new(args)
 
   function service:show(icon, label, now, label_color)
     state.icon, state.label = icon, label
-    state.label_color = label_color or "#FFFFFF"
+    state.label_color = label_color or theme.colors.text
     state.pill_only, state.show_on_empty = false, false
     state.opacity:snap(0); state.scale:snap(0.8)
     state.scale:set_target(1); state.opacity:set_target(1, now, 0.09)
@@ -22,7 +23,7 @@ function playback_indicator.new(args)
       options = {show_on_empty = options == true}
     end
     state.icon, state.label = icon, label
-    state.label_color = options.label_color or "#FFFFFF"
+    state.label_color = options.label_color or theme.colors.text
     state.pill_only = true
     state.show_on_empty = options.show_on_empty == true
     state.opacity:snap(0); state.scale:snap(0.92)
@@ -52,7 +53,7 @@ function playback_indicator.new(args)
       self:show(muted and "volume_off" or
         (volume < 50 and "volume_down" or "volume_up"),
         muted and "Muted" or tostring(volume) .. "%", now,
-        volume > 100 and "#FF9800" or "#FFFFFF")
+        volume > 100 and theme.colors.warning or theme.colors.text)
     end
 
     local subtitle_id = snapshot.subtitle_id or 0
@@ -110,9 +111,9 @@ function playback_indicator.new(args)
       local x1, x2 = cx - pill_w / 2, cx + pill_w / 2
       local y1, y2 = cy - pill_h / 2, cy + pill_h / 2
       ui.draw_box(ass, x1, y1, x2, y2, pill_h / 2,
-        "#050708", ui.alpha(opacity * 0.92), true)
+        theme.colors.surface, ui.alpha(opacity * 0.92), true)
       local icon_x = x1 + horizontal_padding + icon_size / 2
-      ui.draw_icon(ass, icon_x, cy, state.icon, "#FFFFFF", 26 * scale,
+      ui.draw_icon(ass, icon_x, cy, state.icon, theme.colors.text, 26 * scale,
         ui.alpha(opacity), true)
       ui.draw_text(ass, icon_x + icon_size / 2 + gap, cy,
         state.label, 26 * scale, state.label_color, ui.alpha(opacity),
@@ -123,8 +124,8 @@ function playback_indicator.new(args)
     local cx, cy = bounds.x + bounds.w / 2, bounds.y + bounds.h / 2
     ui.draw_box(ass, cx - size / 2, cy - size / 2,
       cx + size / 2, cy + size / 2, size / 2,
-      "#050708", ui.alpha(opacity * 0.72), true)
-    ui.draw_icon(ass, cx, cy, state.icon, "#FFFFFF", 96 * scale,
+      theme.colors.surface, ui.alpha(opacity * 0.72), true)
+    ui.draw_icon(ass, cx, cy, state.icon, theme.colors.text, 96 * scale,
       ui.alpha(opacity), true)
     if state.label then
       local pill_h = dp(54) * scale
@@ -132,7 +133,7 @@ function playback_indicator.new(args)
       local pill_y = cy + size / 2 + dp(12) * scale
       ui.draw_box(ass, cx - pill_w / 2, pill_y,
         cx + pill_w / 2, pill_y + pill_h, pill_h / 2,
-        "#050708", ui.alpha(opacity * 0.82), true)
+        theme.colors.surface, ui.alpha(opacity * 0.82), true)
       ui.draw_text(ass, cx, pill_y + pill_h / 2, state.label, 28 * scale,
         state.label_color, ui.alpha(opacity), ui.default_text_font,
         nil, nil, true)

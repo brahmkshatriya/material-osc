@@ -1,4 +1,5 @@
 local seekbar_renderer = {}
+local theme = require "src.config.theme"
 
 function seekbar_renderer.new(deps)
   local runtime, opts = deps.runtime, deps.opts
@@ -43,21 +44,21 @@ function seekbar_renderer.new(deps)
     local pill_y2 = seek_y - dp(12)
     local pill_x1 = center_x - pill_w / 2
     draw_box(ass, pill_x1, pill_y2 - pill_h, pill_x1 + pill_w, pill_y2,
-      pill_h / 2, "#050708", "33")
+      pill_h / 2, theme.colors.surface, "33")
     draw_text(ass, center_x, pill_y2 - pill_h / 2, time_text, text_size,
-      "#FFFFFF")
+      theme.colors.text)
 
     -- close button: finishes precise seeking at the current position
     local close = {x1 = x2 - pill_h, y1 = pill_y2 - pill_h, x2 = x2, y2 = pill_y2}
     precise.close_bounds = close
     draw_box(ass, close.x1, close.y1, close.x2, close.y2, pill_h / 2,
-      "#050708", "14")
+      theme.colors.surface, "14")
     if mouse_in(close) then
       draw_box(ass, close.x1, close.y1, close.x2, close.y2, pill_h / 2,
-        "#FFFFFF", "D6")
+        theme.colors.text, "D6")
     end
     draw_icon(ass, (close.x1 + close.x2) / 2, (close.y1 + close.y2) / 2,
-      "close", "#FFFFFF", 20, "00")
+      "close", theme.colors.text, 20, "00")
 
     -- filmstrip, framed like the seek preview thumbnail
     local area = precise.strip_bounds
@@ -65,13 +66,13 @@ function seekbar_renderer.new(deps)
     local strip = {x1 = x1, x2 = x2, y1 = area.y + dp(10), y2 = area.y2 - dp(2)}
     precise.strip_area = strip
     local strip_h = math.floor(strip.y2 - strip.y1)
-    draw_box(ass, strip.x1, strip.y1, strip.x2, strip.y2, 0, "#050708", "20")
+    draw_box(ass, strip.x1, strip.y1, strip.x2, strip.y2, 0, theme.colors.surface, "20")
     if not precise_strip or runtime.snapshot.network or
       not precise_strip:available() then
       draw_text(ass, center_x, (strip.y1 + strip.y2) / 2,
-        "Filmstrip is available for local files", 15, "#CAC4D0")
+        "Filmstrip is available for local files", 15, theme.colors.secondary_text)
       draw_box(ass, center_x - dp(1), strip.y1 - dp(4), center_x + dp(1),
-        strip.y2 + dp(4), 0, "#FFFFFF", "00")
+        strip.y2 + dp(4), 0, theme.colors.text, "00")
       return
     end
     local tile_w = math.max(math.floor(strip_h * precise_strip:aspect() + 0.5),
@@ -87,10 +88,48 @@ function seekbar_renderer.new(deps)
         local tx1 = math.max(tile.x1, strip.x1)
         local tx2 = math.min(tile.x2, strip.x2)
         if tx2 > tx1 then
-          draw_box(ass, tx1, strip.y1, tx2, strip.y2, 0, "#282828", "99")
+          draw_box(ass, tx1, strip.y1, tx2, strip.y2, 0, theme.colors.track, "99")
         end
       end
     end
+  end
+
+  -- Catmull-Rom: a smooth curve from b (t 0) to c (t 1)
+  local function spline(a, b, c, d, t)
+    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t +
+      (3 * b - a - 3 * c + d) * t * t * t)
+  end
+
+  -- YouTube's "Most replayed" graph from yt-dlp's heatmap, as a smooth
+  -- filled curve standing on the track
+  local function draw_heatmap(ass, x1, x2, base_y, duration)
+    local heatmap = runtime.ytdl and runtime.ytdl.heatmap
+    if not heatmap or duration <= 0 then return end
+    local height, samples = dp(32), {}
+    for _, entry in ipairs(heatmap) do
+      local from, to = tonumber(entry.start_time), tonumber(entry.end_time)
+      local value = tonumber(entry.value)
+      if from and to and value then
+        samples[#samples + 1] = {
+          x = x1 + (x2 - x1) * clamp((from + to) / 2 / duration, 0, 1),
+          y = base_y - height * clamp(value, 0, 1)
+        }
+      end
+    end
+    if #samples < 2 then return end
+    -- four points between each two samples, kept between the base and the top
+    local points = {{x = samples[1].x, y = base_y}}
+    for index = 1, #samples - 1 do
+      local p0, p1 = samples[math.max(1, index - 1)], samples[index]
+      local p2, p3 = samples[index + 1], samples[math.min(#samples, index + 2)]
+      for step = 0, 3 do
+        points[#points + 1] = {x = spline(p0.x, p1.x, p2.x, p3.x, step / 4),
+          y = clamp(spline(p0.y, p1.y, p2.y, p3.y, step / 4), base_y - height, base_y)}
+      end
+    end
+    points[#points + 1] = samples[#samples]
+    points[#points + 1] = {x = samples[#samples].x, y = base_y}
+    deps.draw_polygon(ass, points, theme.colors.secondary_text, "B8")
   end
 
   local function draw_seekbar(ass, x1, y, x2)
@@ -106,7 +145,7 @@ function seekbar_renderer.new(deps)
     if seek_w < dp(80) then return end
   
     if duration <= 0 then
-      draw_rect(ass, x1, seek_y, x2, seek_y + seek_h, "#282828", "99")
+      draw_rect(ass, x1, seek_y, x2, seek_y + seek_h, theme.colors.track, "99")
       return
     end
   
@@ -159,7 +198,7 @@ function seekbar_renderer.new(deps)
       return segments
     end
 
-    draw_boxes(ass, track_segments(x1, x2), "#282828", "99")
+    draw_boxes(ass, track_segments(x1, x2), theme.colors.track, "99")
   
     if runtime.snapshot.network then
       local cache_state = runtime.snapshot.cache_state or {}
@@ -175,10 +214,10 @@ function seekbar_renderer.new(deps)
           end
         end
       end
-      draw_boxes(ass, cache_segments, "#b1b1b1", "66")
+      draw_boxes(ass, cache_segments, theme.colors.secondary_text, "66")
     end
   
-    draw_boxes(ass, track_segments(x1, handle_x), opts.accent_color, "00")
+    draw_boxes(ass, track_segments(x1, handle_x), theme.colors.accent, "00")
 
     local sponsorblock = runtime.sponsorblock or {}
     for _, segment in ipairs(sponsorblock.segments or {}) do
@@ -217,7 +256,7 @@ function seekbar_renderer.new(deps)
       local loop_h = dp(10)
       local loop_y = seek_y + seek_h / 2
       local loop_radius = math.min(dp(2), (loop_x2 - loop_x1) / 2)
-      local loop_color = loop_b and opts.accent_color or "#000000"
+      local loop_color = loop_b and theme.colors.accent or theme.colors.background
       local loop_alpha = loop_b and "70" or "00"
       draw_box(ass, loop_x1, loop_y - loop_h / 2,
         loop_x2, loop_y + loop_h / 2, loop_radius,
@@ -234,13 +273,15 @@ function seekbar_renderer.new(deps)
     local hovering_seek = runtime.controller.visible and mouse_in(preview_area)
     runtime.seek.position_pill_visible =
       runtime.seek.dragging or hovering_seek
+    local precise_active = precise_seek and precise_seek:active()
+    if (runtime.seek.dragging or hovering_seek) and not precise_active then
+      draw_heatmap(ass, x1, x2, seek_y - dp(4), duration)
+    end
     local handle_h = dp(hovering_seek and 24 or 22)
     local handle_y = seek_y + seek_h / 2
     draw_box(ass, handle_x - handle_w / 2, handle_y - handle_h / 2,
          handle_x + handle_w / 2, handle_y + handle_h / 2, handle_w / 2,
-         opts.accent_color, "00")
-  
-    local precise_active = precise_seek and precise_seek:active()
+         theme.colors.accent, "00")
     if precise_active then
       draw_precise(ass, x1, x2, seek_y, duration)
       enqueue_effect("thumbnail-clear", function() thumbnail_service:clear() end)

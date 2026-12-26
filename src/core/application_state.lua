@@ -1,4 +1,5 @@
 local application_state = {}
+local theme = require "src.config.theme"
 
 local TOOLTIP_FADE_DURATION = 0.14
 local TOOLTIP_SPRING_STIFFNESS = 420
@@ -88,7 +89,7 @@ function application_state.new(args)
       last_subtitle_id = nil, last_sub_visibility = nil,
       ab_loop_initialized = false, last_ab_loop_a = nil,
       last_ab_loop_b = nil,
-      icon = "play_arrow", label = nil, label_color = "#FFFFFF",
+      icon = "play_arrow", label = nil, label_color = theme.colors.text,
       hide_timer = nil, pill_only = false, show_on_empty = false
     },
     ytdl = {
