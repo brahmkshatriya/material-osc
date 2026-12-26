@@ -1,4 +1,5 @@
 local temporary_speed_indicator = {}
+local theme = require "src.config.theme"
 
 function temporary_speed_indicator.new(args)
   local state, ui = args.state, args.ui
@@ -21,13 +22,13 @@ function temporary_speed_indicator.new(args)
     local x1, x2 = center_x - pill_w / 2, center_x + pill_w / 2
     local y1, y2 = center_y - pill_h / 2, center_y + pill_h / 2
     ui.draw_box(ass, x1, y1, x2, y2, pill_h / 2,
-      "#050708", ui.alpha(0.94), true)
+      theme.colors.surface, ui.alpha(0.94), true)
     local text_x = x1 + pad_x
     ui.draw_text(ass, text_x, y1 + pill_h / 2, label, text_size,
-      "#FFFFFF", "00", ui.default_text_font, 4, true, true)
+      theme.colors.text, "00", ui.default_text_font, 4, true, true)
     local icon_x = text_x + label_w + gap + icon_size / 2
     ui.draw_icon(ass, icon_x, center_y, "bolt_boost",
-      "#FFFFFF", 22, "00", true)
+      theme.colors.text, 22, "00", true)
   end
 
   return node

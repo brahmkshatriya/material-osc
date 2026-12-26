@@ -1,4 +1,5 @@
 local popup_factories = {}
+local theme = require "src.config.theme"
 
 local function new_chapter_popup(deps)
   local pointer, chapter_state = deps.pointer, deps.state
@@ -54,10 +55,10 @@ local function new_chapter_popup(deps)
     function node.edit:draw(ass, bounds)
       if node.interactive and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", node.hover_alpha)
+          bounds.h / 2, theme.colors.text, node.hover_alpha)
       end
       draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-        "edit", "#CAC4D0", 20, node.secondary_alpha)
+        "edit", theme.colors.secondary_text, 20, node.secondary_alpha)
     end
     function node.remove:measure(parent)
       return apply_modifier_size(self.modifier, {w = dp(34), h = dp(34)}, parent)
@@ -65,10 +66,10 @@ local function new_chapter_popup(deps)
     function node.remove:draw(ass, bounds)
       if node.interactive and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", node.hover_alpha)
+          bounds.h / 2, theme.colors.text, node.hover_alpha)
       end
       draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-        "delete", "#CAC4D0", 20, node.secondary_alpha)
+        "delete", theme.colors.secondary_text, 20, node.secondary_alpha)
     end
     node.modifier:clickable({
       name = "chapter-row-slot-" .. tostring(slot),
@@ -102,7 +103,7 @@ local function new_chapter_popup(deps)
       local hovered = self.interactive and mouse_in(bounds)
       if self.selected then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-             bounds.h / 2, opts.accent_color, self.selected_alpha)
+             bounds.h / 2, theme.colors.accent, self.selected_alpha)
         local indicator_size = dp(6)
         local indicator_x = bounds.x + dp(self.removable and 48 or 14)
         draw_box(ass, indicator_x - indicator_size / 2,
@@ -110,10 +111,10 @@ local function new_chapter_popup(deps)
              indicator_x + indicator_size / 2,
              bounds.y + bounds.h / 2 + indicator_size / 2,
              indicator_size / 2,
-             opts.accent_color, self.text_alpha)
+             theme.colors.accent, self.text_alpha)
       elseif hovered then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-             bounds.h / 2, "#FFFFFF", self.hover_alpha)
+             bounds.h / 2, theme.colors.text, self.hover_alpha)
       end
       local seek_time = tonumber(self.chapter.time) or 0
       local time_text = format_time(seek_time)
@@ -129,10 +130,10 @@ local function new_chapter_popup(deps)
       end
       title = truncate_to_width(title, title_available_w, title_size)
       draw_text(ass, title_x, bounds.y + bounds.h / 2,
-            title, title_size, "#FFFFFF", self.text_alpha,
+            title, title_size, theme.colors.text, self.text_alpha,
             default_text_font, 4)
       draw_text(ass, time_right, bounds.y + bounds.h / 2, time_text, 24,
-            self.selected and opts.accent_color or "#CAC4D0",
+            self.selected and theme.colors.accent or theme.colors.secondary_text,
             self.selected and self.text_alpha or self.secondary_alpha,
             default_text_font, 6)
       if self.removable then
@@ -261,10 +262,10 @@ local function new_chapter_popup(deps)
       local thumb_h, thumb_y = metrics(bounds)
       draw_box(ass, center_x - track_w / 2, bounds.y,
         center_x + track_w / 2, bounds.y2, track_w / 2,
-        "#FFFFFF", ass_alpha_for_opacity(self.opacity * 0.14))
+        theme.colors.text, ass_alpha_for_opacity(self.opacity * 0.14))
       draw_box(ass, center_x - thumb_w / 2, thumb_y,
         center_x + thumb_w / 2, thumb_y + thumb_h, thumb_w / 2,
-        "#FFFFFF", ass_alpha_for_opacity(
+        theme.colors.text, ass_alpha_for_opacity(
           self.opacity * (hovered and 0.82 or 0.58)))
     end
     return node
@@ -377,7 +378,7 @@ local function new_chapter_popup(deps)
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-           dp(30), "#050708", self.panel_alpha)
+           dp(30), theme.colors.surface, self.panel_alpha)
       local header_h = dp(56)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y, w = bounds.w, h = header_h}))
       draw_node(self.list, ass, Rect({
@@ -436,10 +437,10 @@ local function new_track_popup(deps)
     function node.action:draw(ass, bounds)
       if node.interactive and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", node.hover_alpha)
+          bounds.h / 2, theme.colors.text, node.hover_alpha)
       end
       draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
-        node.item.action_icon, "#CAC4D0", 20, node.secondary_alpha)
+        node.item.action_icon, theme.colors.secondary_text, 20, node.secondary_alpha)
     end
     function node:update(props)
       self.item = props.item
@@ -461,18 +462,18 @@ local function new_track_popup(deps)
         local line_gap, label_width = dp(10), dp(82)
         draw_rect(ass, bounds.x + dp(12), center_y,
           bounds.x + (bounds.w - label_width) / 2 - line_gap, center_y + dp(1),
-          "#CAC4D0", self.secondary_alpha)
+          theme.colors.secondary_text, self.secondary_alpha)
         draw_text(ass, bounds.x + bounds.w / 2, center_y,
-          label, 22, "#CAC4D0", self.secondary_alpha, default_text_font)
+          label, 22, theme.colors.secondary_text, self.secondary_alpha, default_text_font)
         draw_rect(ass, bounds.x + (bounds.w + label_width) / 2 + line_gap,
           center_y, bounds.x2 - dp(12), center_y + dp(1),
-          "#CAC4D0", self.secondary_alpha)
+          theme.colors.secondary_text, self.secondary_alpha)
         return
       end
       local hovered = self.interactive and mouse_in(bounds)
       if self.active or hovered then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, self.active and opts.accent_color or "#FFFFFF",
+          bounds.h / 2, self.active and theme.colors.accent or theme.colors.text,
           self.active and self.selected_alpha or self.hover_alpha)
       end
       if self.active then
@@ -481,7 +482,7 @@ local function new_track_popup(deps)
           bounds.y + bounds.h / 2 - dot / 2,
           bounds.x + dp(14) + dot / 2,
           bounds.y + bounds.h / 2 + dot / 2, dot / 2,
-          opts.accent_color, self.text_alpha)
+          theme.colors.accent, self.text_alpha)
       end
       local text_x = bounds.x + dp(self.active and 28 or 16)
       local has_details = type(self.item.details) == "string" and
@@ -499,12 +500,12 @@ local function new_track_popup(deps)
         bounds.y + bounds.h / 2 - (has_details and dp(7) or 0),
         truncate_to_width(self.item.label, text_available_w,
           has_details and 20 or 24),
-        has_details and 20 or 24, "#FFFFFF", self.text_alpha,
+        has_details and 20 or 24, theme.colors.text, self.text_alpha,
         default_text_font, 4)
       if has_details then
         draw_text(ass, text_x, bounds.y + bounds.h / 2 + dp(9),
           truncate_to_width(self.item.details, text_available_w, 17),
-          17, "#CAC4D0", self.secondary_alpha, default_text_font, 4)
+          17, theme.colors.secondary_text, self.secondary_alpha, default_text_font, 4)
       end
       if self.item.loading then
         draw_loading_shape_morph(ass, bounds.x2 - dp(20),
@@ -517,7 +518,7 @@ local function new_track_popup(deps)
       elseif self.item.language then
         draw_text(ass, bounds.x2 - dp(16), bounds.y + bounds.h / 2,
           self.item.language, 24,
-          self.active and opts.accent_color or "#CAC4D0",
+          self.active and theme.colors.accent or theme.colors.secondary_text,
           self.active and self.text_alpha or self.secondary_alpha,
           default_text_font, 6)
       end
@@ -542,13 +543,13 @@ local function new_track_popup(deps)
     function node:draw(ass, bounds)
       if self.interactive and mouse_in(bounds) then
         draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", self.hover_alpha)
+          bounds.h / 2, theme.colors.text, self.hover_alpha)
       end
       local center_x = bounds.x + bounds.w / 2
       draw_icon(ass, center_x - dp(26), bounds.y + bounds.h / 2,
-        icon, "#FFFFFF", 24, self.text_alpha)
+        icon, theme.colors.text, 24, self.text_alpha)
       draw_text(ass, center_x + dp(10), bounds.y + bounds.h / 2,
-        self.label, 22, "#FFFFFF", self.text_alpha, default_text_font)
+        self.label, 22, theme.colors.text, self.text_alpha, default_text_font)
     end
     return node
   end
@@ -632,7 +633,7 @@ local function new_track_popup(deps)
     end
     function node:draw(ass, bounds)
       draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-        dp(30), "#050708", self.panel_alpha)
+        dp(30), theme.colors.surface, self.panel_alpha)
       local header_h = dp(56)
       draw_node(self.header, ass, Rect({x = bounds.x, y = bounds.y,
         w = bounds.w, h = header_h}))

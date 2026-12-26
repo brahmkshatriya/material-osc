@@ -23,6 +23,14 @@ local function is_remote(path)
   return path == "-" or path:match("^%a[%w+.-]*://") ~= nil
 end
 
+-- names in mpv's own folder order: case ignored, numbers by value ("2"
+-- before "10")
+local function name_key(name)
+  return (name:lower():gsub("%d+", function(digits)
+    return ("0"):rep(20 - #digits) .. digits
+  end))
+end
+
 function directory_playlist.new(args)
   local mp, opts = args.mp, args.opts
   local filesystem = args.filesystem
@@ -65,55 +73,40 @@ function directory_playlist.new(args)
     local filenames = filesystem:list(directory, "files")
     if not filenames then return end
 
-    local items = {}
     for _, name in ipairs(filenames) do
-      local ext = extension(name)
-      if same_name(name, current_name) or
-        (ext and MEDIA_EXTENSIONS[ext:lower()]) then
-        local path = filesystem:join(directory, name)
-        local info = filesystem:info(path)
-        if info and info.is_file then
-          items[#items + 1] = {
-            name = name,
-            path = path,
-            mtime = tonumber(info.mtime) or 0,
-            current = same_name(name, current_name)
-          }
-        end
-      end
+      local ext, path = extension(name), filesystem:join(directory, name)
+      local info = ext and MEDIA_EXTENSIONS[ext:lower()] and
+        not same_name(name, current_name) and filesystem:info(path)
+      if info and info.is_file then mp.commandv("loadfile", path, "append") end
     end
+    self:sort(opts.directory_playlist_sort)
+  end
 
-    if #items < 2 then return end
-    local sort_mode = tostring(opts.directory_playlist_sort):lower()
-    local function name_before(left, right)
-      local left_name, right_name = left.name:lower(), right.name:lower()
-      if left_name ~= right_name then return left_name < right_name end
-      return left.name < right.name
+  -- puts the playlist in name or date ("newest", "oldest") order, undated
+  -- entries last (also the playlist's Sort button); the playing one goes on
+  function service:sort(mode)
+    local items, positions = {}, {}
+    for index, entry in ipairs(mp.get_property_native("playlist") or {}) do
+      local info = filesystem:info(entry.filename)
+      items[index] = {index = index, mtime = info and info.mtime, key = name_key(
+        entry.title or entry.filename:match("[^/\\]+$") or entry.filename)}
+      positions[index] = index
     end
-
     table.sort(items, function(left, right)
-      if sort_mode == "oldest" and left.mtime ~= right.mtime then
-        return left.mtime < right.mtime
+      if mode ~= "name" and left.mtime ~= right.mtime then
+        if not (left.mtime and right.mtime) then return left.mtime ~= nil end
+        return (left.mtime < right.mtime) == (mode == "oldest")
       end
-      if sort_mode == "newest" and left.mtime ~= right.mtime then
-        return left.mtime > right.mtime
-      end
-      return name_before(left, right)
+      return left.key < right.key or left.key == right.key and left.index < right.index
     end)
-
-    local current_position
-    for position, item in ipairs(items) do
-      if item.current then
-        current_position = position
-      else
-        mp.commandv("loadfile", item.path, "append")
+    -- fill each position from the front with the entry it should hold
+    for target, item in ipairs(items) do
+      local from = target
+      while positions[from] ~= item.index do from = from + 1 end
+      if from ~= target then
+        mp.commandv("playlist-move", from - 1, target - 1)
+        table.insert(positions, target, table.remove(positions, from))
       end
-    end
-
-    -- The current file starts at index zero. mpv's destination is the slot
-    -- before which it inserts, so moving forward uses the one-based position.
-    if current_position and current_position > 1 then
-      mp.commandv("playlist-move", 0, current_position)
     end
   end
 

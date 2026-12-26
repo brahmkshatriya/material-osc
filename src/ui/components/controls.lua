@@ -1,4 +1,5 @@
 local controls = {}
+local theme = require "src.config.theme"
 
 function controls.new(services)
   local state, ui, player = services.state, services.ui, services.player
@@ -99,7 +100,8 @@ function controls.new(services)
   end
 
   local function horizontal_volume()
-    return config.opts.volume_slider == "horizontal"
+    -- compact rows have no room for the slider to slide out sideways
+    return config.opts.volume_slider == "horizontal" and not state.controller.compact
   end
 
   local function VolumeSlider()
@@ -117,7 +119,7 @@ function controls.new(services)
     local function set_from_mouse()
       local track_length = node.track_finish - node.track_start
       if track_length == 0 then return end
-      local position = node.horizontal and pointer.x or pointer.y
+      local position = horizontal_volume() and pointer.x or pointer.y
       local value = clamp((position - node.track_start) / track_length, 0, 1)
       mp.set_property_number("volume", value * node.max_volume_percentage)
     end
@@ -157,7 +159,6 @@ function controls.new(services)
 
     function node:draw(ass, bounds)
       local horizontal = horizontal_volume()
-      self.horizontal = horizontal
       local center
       if horizontal then
         center = bounds.y + bounds.h / 2
@@ -193,17 +194,17 @@ function controls.new(services)
       local normal_limit = self.track_start +
         track_length * 100 / self.max_volume_percentage
       local boosted = self.volume > 100
-      local active_color = boosted and "#FF9800" or "#FFFFFF"
+      local active_color = boosted and theme.colors.warning or theme.colors.text
       local handle_w = dp(24)
       local handle_h = volume_state.dragging and dp(2) or dp(4)
       local handle_gap = (handle_h / 2 + dp(4)) * direction
 
-      bar(self.track_finish, handle + handle_gap, track_w, "#FFFFFF", inactive_alpha)
+      bar(self.track_finish, handle + handle_gap, track_w, theme.colors.text, inactive_alpha)
       if boosted then
-        bar(handle - handle_gap, normal_limit, track_w, "#FF9800", active_alpha)
-        bar(normal_limit, self.track_start, track_w, "#FFFFFF", active_alpha)
+        bar(handle - handle_gap, normal_limit, track_w, theme.colors.warning, active_alpha)
+        bar(normal_limit, self.track_start, track_w, theme.colors.text, active_alpha)
       else
-        bar(handle - handle_gap, self.track_start, track_w, "#FFFFFF", active_alpha)
+        bar(handle - handle_gap, self.track_start, track_w, theme.colors.text, active_alpha)
       end
       bar(handle + handle_h / 2 * direction, handle - handle_h / 2 * direction,
         handle_w, active_color, active_alpha)
@@ -319,7 +320,7 @@ function controls.new(services)
 
       local popup_alpha = mouse_in(popup) and "00" or "58"
       draw_box(ass, popup.x1, popup.y1, popup.x2, popup.y2,
-           math.min(popup.w, popup.h) / 2, "#050708", popup_alpha)
+           math.min(popup.w, popup.h) / 2, theme.colors.surface, popup_alpha)
 
       if slider_bounds.w > 0 and slider_bounds.h > 0 then
         draw_node(self.slider, ass, slider_bounds)
@@ -480,7 +481,7 @@ function controls.new(services)
         end
         if is_render_pass("dynamic") then
           local color =
-            action.selected and config.opts.accent_color or "#050708"
+            action.selected and theme.colors.accent or theme.colors.surface
           local alpha = faded_alpha(action.selected and "30" or "48")
           draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
             bounds.h / 2, color, alpha, ignore_fade)
@@ -488,12 +489,12 @@ function controls.new(services)
           local icon_x = label == "" and (bounds.x + bounds.w / 2) or
             (bounds.x + dp(19))
           draw_icon(ass, icon_x, bounds.y + bounds.h / 2,
-            action.icon or "skip_next", "#FFFFFF", 22,
+            action.icon or "skip_next", theme.colors.text, 22,
             faded_alpha(action.enabled == false and "90" or "00"),
             ignore_fade)
           if label ~= "" then
             draw_text(ass, bounds.x + dp(36), bounds.y + bounds.h / 2,
-              label, 19, "#FFFFFF",
+              label, 19, theme.colors.text,
               faded_alpha(action.enabled == false and "90" or "00"),
               default_text_font, 4, nil, ignore_fade)
           end
@@ -501,7 +502,7 @@ function controls.new(services)
           -- which is composed afterward, remains above the entire action.
           if action.enabled ~= false and mouse_in(bounds) then
             draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-              bounds.h / 2, "#FFFFFF", faded_alpha("D8"), ignore_fade)
+              bounds.h / 2, theme.colors.text, faded_alpha("D8"), ignore_fade)
           end
         end
         if not self.suppressed and opacity > 0.5 and action.tooltip and
@@ -655,7 +656,7 @@ function controls.new(services)
         self.label_visibility:set_visible(label ~= "")
         self.pill.tooltip = action.tooltip
         self.pill.modifier.background_color =
-          action.selected and config.opts.accent_color or "#050708"
+          action.selected and theme.colors.accent or theme.colors.surface
         self.pill.modifier.background_alpha =
           action.selected and "30" or "58"
       end
@@ -782,7 +783,7 @@ function controls.new(services)
         ending = dp(8),
         vertical = dp(6)
       }):background({
-        color = "#050708",
+        color = theme.colors.surface,
         alpha = "58",
         shape = {kind = "rounded", percent = 50}
       }):clickable({
@@ -854,7 +855,7 @@ function controls.new(services)
 
     node.cached_time = TextItem({
       text = "0:00",
-      color = "#000000",
+      color = theme.colors.background,
       render_pass = "dynamic",
       tooltip = "Cached Time",
       modifier = Modifier():padding({
@@ -874,13 +875,14 @@ function controls.new(services)
       primary = node.time,
       secondary = node.cached
     })
+    node.time_visibility = Visibility({visible = true, child = node.time_cache})
 
     local starting = {Pill({children = {node.play}})}
     if config.opts.prev_next_beside_play then
       starting[#starting + 1] = Pill({children = {node.previous, node.next}})
     end
     starting[#starting + 1] = Pill({no_background = true, children = {node.volume}})
-    starting[#starting + 1] = node.time_cache
+    starting[#starting + 1] = node.time_visibility
     starting[#starting + 1] = node.chapter
     node.starting = Row({
       gap = dp(8),
@@ -911,6 +913,7 @@ function controls.new(services)
       on_click = function()
         set_settings_dialog_open(not settings_state.open)
       end})
+    node.settings_visibility = Visibility({visible = true, child = node.settings})
     node.pip = IconButton({name = "picture-in-picture-button",
       icon = "picture_in_picture_alt", horizontal_padding = 6,
       tooltip = "Picture in Picture",
@@ -943,8 +946,9 @@ function controls.new(services)
     node.ending = Pill({
       gap = 0,
       children = {
+        -- the pin sits with picture-in-picture: both keep the window on top
         node.subtitles_visibility, node.screenshot_visibility,
-        node.pip_visibility, node.settings, node.info_visibility,
+        node.pip_visibility, node.settings_visibility, node.info_visibility,
         node.ontop_visibility, node.fullscreen
       },
       modifier = Modifier()
@@ -961,10 +965,20 @@ function controls.new(services)
 
     function node:update(snapshot, static_changed)
       self.sponsorblock:update()
-      self.screenshot_visibility:set_visible(config.opts.screenshot_button)
+      -- the gear turns as Settings opens, as on YouTube
+      self.settings.rotation = 30 * settings_state.animation.value
+      -- narrow windows keep play, volume, time, subtitles, settings and
+      -- fullscreen, so the two button groups don't run into each other; tiny
+      -- ones also drop the time, chapter and settings
+      local compact = config.opts.compact_controls == "auto" and
+        state.viewport.w < dp(560)
+      state.controller.compact = compact
+      state.controller.tiny = compact and state.viewport.w < dp(360)
+      self.screenshot_visibility:set_visible(config.opts.screenshot_button and not compact)
       self.pip_visibility:set_visible(config.opts.pip_button)
+      self.info_visibility:set_visible(config.opts.info_button and not compact)
       self.ontop_visibility:set_visible(config.opts.ontop_button)
-      self.info_visibility:set_visible(config.opts.info_button)
+      self.chapter_name = snapshot.chapter_name
       if static_changed then
         self.play:update({
           icon = snapshot.paused and "play_arrow" or "pause",
@@ -1000,8 +1014,6 @@ function controls.new(services)
       self.cached:set_visible(cached ~= nil)
       self.cached_time:update({text = format_time(cached or 0)})
       if static_changed then
-        self.chapter_text:update({text = snapshot.chapter_name or ""})
-        self.chapter:set_visible(snapshot.chapter_name ~= nil)
         local subtitles_on = snapshot.subtitle_id ~= 0 and snapshot.sub_visibility
         self.subtitles_visibility:set_visible(#snapshot.subtitle_items > 1)
         self.subtitles:update({
@@ -1040,12 +1052,50 @@ function controls.new(services)
       }, parent)
     end
 
+    -- the time shows only while it fits beside the buttons on the right; the
+    -- chapter name gets the room left after it, shortened to fit, and hides
+    -- when only a few letters would
+    function node:fit_row(bounds)
+      local tiny = state.controller.tiny
+      self.chapter:set_visible(false)
+      self.settings_visibility:set_visible(not tiny)
+      self.time_visibility:set_visible(not tiny)
+      self.pip_visibility:set_visible(config.opts.pip_button)
+      self.ontop_visibility:set_visible(config.opts.ontop_button)
+      local function overflows()
+        return measure_node(self.starting, bounds).w + dp(16) +
+          measure_node(self.ending_actions, bounds).w > bounds.w
+      end
+      -- while the row overflows, settings gives way first, then the time, the
+      -- pin, and picture-in-picture last
+      for _, item in ipairs({self.settings_visibility, self.time_visibility,
+        self.ontop_visibility, self.pip_visibility}) do
+        if item.visible and overflows() then item:set_visible(false) end
+      end
+      if not self.time_visibility.visible then
+        -- the clock is redrawn every second at these bounds, so forget them
+        self.time.bounds, self.cached_time.bounds = nil, nil
+      end
+      local name = not tiny and self.chapter_name
+      if not name then return end
+      self.chapter_text:update({text = ""})
+      local room = bounds.w - measure_node(self.starting, bounds).w -
+        measure_node(self.ending_actions, bounds).w - dp(24) -
+        measure_node(self.chapter_content, bounds).w
+      if room < dp(48) then return end
+      self.chapter_text:update({
+        text = ui.truncate_to_width(name, room, self.chapter_text.size)
+      })
+      self.chapter:set_visible(true)
+    end
+
     function node:draw(ass, bounds)
       if precise_seeking() then
         state.seek.precise.strip_bounds = bounds
         return
       end
       state.seek.precise.strip_bounds = nil
+      self:fit_row(bounds)
       draw_node(self.starting, ass, bounds)
       draw_node(self.ending_actions, ass, bounds)
     end
@@ -1143,10 +1193,10 @@ function controls.new(services)
       name = "window-close-button", icon = "close", size = 22,
       render_pass = "interaction", ignore_controller_fade = true,
       tooltip_allow_when_suppressed = true,
-      horizontal_padding = 6, hover_icon_color = "#000000", tooltip = "Close",
+      horizontal_padding = 6, hover_icon_color = theme.colors.background, tooltip = "Close",
       on_click = function() mp.commandv("quit") end
     })
-    node.close.modifier.hover_color = "#FF5263"
+    node.close.modifier.hover_color = theme.colors.error
     node.close.modifier.hover_alpha = "40"
     node.pill = Pill({
       gap = 0,
@@ -1245,18 +1295,18 @@ function controls.new(services)
         local slide_y = visual.slide_direction_y * slide_distance
         local y1 = visual.y1 + slide_y
         draw_box(ass, visual.x1, y1, visual.x2, y1 + visual.h,
-             visual.h / 2, "#E8E8E8", alpha, ignore_controller_fade)
+             visual.h / 2, theme.colors.text, alpha, ignore_controller_fade)
         draw_text(ass, visual.text_x or (visual.x1 + visual.w / 2),
               y1 + visual.h / 2,
-              visual.text, visual.text_size, "#202020", alpha,
+              visual.text, visual.text_size, theme.colors.background, alpha,
               default_text_font, nil, nil, ignore_controller_fade)
         for _, keycap in ipairs(visual.keycaps or {}) do
           local cap_y1, cap_y2 = y1 + dp(4), y1 + visual.h - dp(4)
           draw_box(ass, keycap.x1, cap_y1, keycap.x1 + keycap.w, cap_y2,
-            dp(5), "#C8C8C8", alpha, ignore_controller_fade)
+            dp(5), theme.colors.secondary_text, alpha, ignore_controller_fade)
           draw_text(ass, keycap.x1 + keycap.w / 2,
             y1 + visual.h / 2, keycap.label, visual.key_size,
-            "#202020", alpha, default_text_font,
+            theme.colors.background, alpha, default_text_font,
             nil, nil, ignore_controller_fade)
         end
       end
