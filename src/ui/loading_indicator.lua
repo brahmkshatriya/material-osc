@@ -296,6 +296,23 @@ function indicator.toggle_animation(args)
   return service
 end
 
+function indicator.new(args)
+  return function(ass, center_x, center_y, requested_size)
+    local elapsed = mp.get_time() * 1000 - args.started_ms()
+    local size = requested_size or args.dp(72)
+    center_x, center_y = center_x or args.viewport().w / 2,
+      center_y or args.viewport().h / 2
+    indicator.draw_frame(ass, {
+      center_x = center_x,
+      center_y = center_y,
+      size = size,
+      color = args.color(),
+      alpha = args.alpha(0.95),
+      frame = animation_frame(elapsed)
+    })
+  end
+end
+
 -- a line along a circle from an angle over a sweep (degrees) and back, drawn
 -- by its border, which gives it its width and round ends
 local function draw_arc(ass, cx, cy, radius, width, from, sweep, color, alpha)

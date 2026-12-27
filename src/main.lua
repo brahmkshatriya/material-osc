@@ -923,7 +923,9 @@ local function draw_brand_logo(...)
   return brand_logo:draw(...)
 end
 
-local draw_loading = loading_indicator.new_spinner({
+local draw_loading = loading_indicator[
+  opts.loading_indicator == "spinner" and "new_spinner" or "new"
+]({
   started_ms = function() return runtime.loading.started_ms end,
   viewport = function() return runtime.viewport end,
   dp = dp,
