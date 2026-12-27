@@ -5,6 +5,8 @@ function animation_coordinator.new(args)
   local service = {}
   local animations = {
     runtime.controller.opacity,
+    runtime.controller.reveal,
+    runtime.seek.preview_opacity,
     runtime.window_controls.opacity,
     runtime.volume.animation,
     runtime.context_menu.animation,
@@ -37,6 +39,7 @@ function animation_coordinator.new(args)
   }
 
   function service:is_running()
+    if runtime.controller.settled then return true end
     for _, value in ipairs(animations) do
       if value:is_running() then return true end
     end
@@ -63,11 +66,6 @@ function animation_coordinator.new(args)
       runtime.settings.height_animation:is_running() then
       return base
     end
-    -- Controller fades touch three retained layers, so 45 Hz is a better
-    -- quality/cost point than driving all of them at a 60+ Hz display rate.
-    if runtime.controller.opacity:is_running() then
-      return math.max(base, 1 / 45)
-    end
     for _, value in ipairs(animations) do
       if value:is_running() then
         if value.running or math.abs(value.target - value.value) > 0.015 or
@@ -80,9 +78,15 @@ function animation_coordinator.new(args)
   end
 
   function service:render_mode()
-    -- a horizontal volume slider moves the time display, which is laid out
-    -- with the rest of the controls
+    -- a horizontal volume slider moves the time display: visual frames lay
+    -- the controls out again, and one full frame places their click areas
+    -- once it stops (full frames every time stuttered next to the slide)
     if runtime.volume.animation:is_running() and args.horizontal_volume() then
+      return "visual"
+    end
+    -- the controls slid while their hitboxes stayed put; place them again
+    if runtime.controller.settled then
+      runtime.controller.settled = false
       return "full"
     end
     -- (the settings gear turns with its panel, on the controls' layer)
@@ -170,17 +174,39 @@ function animation_coordinator.new(args)
       runtime.edge_seek.right.opacity.target ~= (wants_right and 1 or 0)
   end
 
+  -- updates a spring of the controls; once it stops, it's back to the
+  -- subtitles' pace after a sped-up turn. True when it just stopped
+  local function settle(spring, now)
+    local moving = spring:is_running()
+    spring:update(now)
+    if moving and not spring:is_running() then
+      spring.stiffness, spring.damping = 420, 32
+      return true
+    end
+  end
+
   function service:update(now)
-    runtime.controller.opacity:update(now)
+    if settle(runtime.controller.opacity, now) then
+      runtime.controller.settled = true
+    end
+    runtime.controller.reveal:update(now)
+    runtime.seek.preview_opacity:set_target(
+      runtime.seek.position_pill_visible and 1 or 0, now)
+    runtime.seek.preview_opacity:update(now)
     local follows_controller = args.show_window_controls_with_controller and
       args.show_window_controls_with_controller()
     local window_controls_visible = runtime.window_controls.hovered or
       (follows_controller and runtime.controller.visible)
     runtime.window_controls.visible = window_controls_visible
-    runtime.window_controls.opacity:set_target(
-      window_controls_visible and 1 or 0, now,
+    local buttons = runtime.window_controls.opacity
+    local buttons_target = window_controls_visible and 1 or 0
+    if buttons.target ~= buttons_target and buttons:is_running() then
+      -- turned around mid-slide: catch up at twice the speed, like the controls
+      buttons.stiffness, buttons.damping = 1680, 64
+    end
+    buttons:set_target(buttons_target, now,
       window_controls_visible and 0.12 or 0.18)
-    runtime.window_controls.opacity:update(now)
+    settle(buttons, now)
     local context_visible = runtime.context_menu.open or
       runtime.context_menu.pending_x ~= nil or
       runtime.context_menu.animation:is_running() or
@@ -205,8 +231,13 @@ function animation_coordinator.new(args)
           args.mouse_in(runtime.volume.button_bounds)) or
           (runtime.volume.popup_bounds and
             args.mouse_in(runtime.volume.popup_bounds)))))
+    local volume_moving = runtime.volume.animation:is_running()
     runtime.volume.animation:set_target(wants_volume and 1 or 0)
     runtime.volume.animation:update(now)
+    if volume_moving and not runtime.volume.animation:is_running() and
+      args.horizontal_volume() then
+      runtime.controller.settled = true
+    end
 
     runtime.context_menu.animation:set_target(runtime.context_menu.open and 1 or 0)
     runtime.context_menu.animation:update(now)

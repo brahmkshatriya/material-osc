@@ -593,14 +593,25 @@ function playlist.new(services, trailing)
       local morphing = playlist_state.animation:is_running() or
         playlist_state.width_animation:is_running() or
         playlist_state.height_animation:is_running()
-      -- in a window too short for all the controls this row would be cut off
-      -- at the top, so leave it empty (Alt+P still opens the playlist)
+      -- the buttons slide in from the left as the controller shows (the
+      -- title fades in place)
+      local shift = ui.sliding() and (1 - state.controller.opacity.value) *
+        (source.x2 + dp(8)) or 0
+      local shown = Rect({x = source.x - shift, y = source.y,
+        w = source.w, h = source.h})
+      -- in a window too short for this row, leave it empty (Alt+P still opens
+      -- the playlist)
       local clipped = bounds.y < 0
+      local function draw_shown(draw)
+        ui.without_fade(function()
+          ui.grow(shown, "left", state.controller.opacity.value, draw)
+        end)
+      end
       if is_render_pass("interaction") then
         if clipped then return end
         if self.morph == 0 and not playlist_state.open and
           not morphing then
-          draw_control_buttons(ass, source, source, 0)
+          draw_shown(function() draw_control_buttons(ass, shown, shown, 0) end)
         end
         if trailing_size.w > 0 then
           draw_node(self.trailing, ass, trailing_bounds)
@@ -610,13 +621,6 @@ function playlist.new(services, trailing)
       if not is_render_pass("base") then return end
       playlist_state.anchor_bounds = source
       if clipped then return end
-      if self.morph == 0 and not playlist_state.open and
-        not morphing and #footer_buttons() > 0 then
-        draw_box(ass, source.x, source.y, source.x2, source.y2,
-          source.h / 2, theme.colors.surface,
-          alpha(self.controls_opacity * (1 - 0x58 / 255)))
-        draw_control_buttons(ass, source, source, 0)
-      end
       -- tiny windows have no room for the title
       local title = not state.controller.tiny and self.snapshot.media_title or ""
       local title_x = bounds.x + source.w + dp(12)
@@ -624,6 +628,15 @@ function playlist.new(services, trailing)
       local available = math.max(0,
         trailing_bounds.x - title_x - trailing_gap)
       title = truncate_to_width(title, available, 24)
+      if self.morph == 0 and not playlist_state.open and
+        not morphing then
+        draw_shown(function()
+          draw_box(ass, shown.x, shown.y, shown.x2, shown.y2,
+            shown.h / 2, theme.colors.surface,
+            alpha(self.controls_opacity * (1 - 0x58 / 255)))
+          draw_control_buttons(ass, shown, shown, 0)
+        end)
+      end
       ui.draw_shadowed_text(ass, title_x, bounds.y + bounds.h / 2,
         title, 24, theme.colors.text, alpha(self.controls_opacity),
         default_text_font, 4)

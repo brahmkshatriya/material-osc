@@ -672,6 +672,7 @@ function compose.new(deps)
     Rect = Rect,
     set_render_pass = set_render_pass,
     is_render_pass = is_render_pass,
+    is_registering = function() return register_interactions end,
     RectangleShape = RectangleShape,
     RoundedCornerShape = RoundedCornerShape,
     Modifier = Modifier,

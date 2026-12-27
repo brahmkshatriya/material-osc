@@ -74,6 +74,7 @@ material-osc can be customized with a `material-osc.conf` file in mpv's
 | `pip_button` | `yes` | `yes`, `no` | Shows or hides the Picture-in-Picture button in the playback controls. |
 | `compact_controls` | `auto` | `auto`, `no` | In small windows, hides the buttons and text that don't fit, starting with the least used, and shortens the chapter name to the room left. |
 | `volume_slider` | `vertical` | `vertical`, `horizontal` | Opens the volume slider above the volume button, or beside it to the right. |
+| `controls_animation` | `fade` | `fade`, `slide`, `grow` | Fades the controls in and out, slides them in from the window's edges and reveals the seekbar from the pointer, or grows each button from a dot where it sits, with pills stretching out from their outer end. |
 | `ontop_button` | `no` | `yes`, `no` | Shows a pin button in the playback controls that toggles always-on-top. It stays highlighted while pinned. |
 | `info_button` | `no` | `yes`, `no` | Shows an info button in the playback controls that runs `info_mbtn_left_command`. |
 | `info_mbtn_left_command` | `"script-binding stats/display-page-1-toggle"` | Any mpv input command | Command run by the info button. The default toggles the stats overlay. |
