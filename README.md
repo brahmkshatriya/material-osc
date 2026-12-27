@@ -70,6 +70,7 @@ material-osc can be customized with a `material-osc.conf` file in mpv's
 | `tooltip` | `yes` | `yes`, `no` | Enables tooltips for controls. |
 | `show_mini_seekbar` | `no` | `yes`, `no` | Keeps a 1dp playback-progress line at the bottom while the main controls are hidden. |
 | `show_empty_screen` | `yes` | `yes`, `no` | Shows the material-osc welcome screen when the playlist is empty. Set to `no` to leave the empty player unobstructed. |
+| `loading_indicator` | `morph` | `morph`, `spinner` | Chooses the loading indicator shown while buffering. |
 | `screenshot_button` | `yes` | `yes`, `no` | Shows or hides the screenshot button in the playback controls. |
 | `pip_button` | `yes` | `yes`, `no` | Shows or hides the Picture-in-Picture button in the playback controls. |
 | `compact_controls` | `auto` | `auto`, `no` | In small windows, hides the buttons and text that don't fit, starting with the least used, and shortens the chapter name to the room left. |

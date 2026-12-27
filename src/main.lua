@@ -935,7 +935,9 @@ local function draw_brand_logo(...)
   return brand_logo:draw(...)
 end
 
-local draw_loading_shape_morph = loading_indicator.new({
+local draw_loading = loading_indicator[
+  opts.loading_indicator == "spinner" and "new_spinner" or "new"
+]({
   started_ms = function() return runtime.loading.started_ms end,
   viewport = function() return runtime.viewport end,
   dp = dp,
@@ -1191,7 +1193,7 @@ local services = {
     end,
     push_clip = function(bounds) ui_renderer:push_clip(bounds) end,
     pop_clip = function() ui_renderer:pop_clip() end,
-    draw_loading = draw_loading_shape_morph, mouse_in = mouse_in,
+    draw_loading = draw_loading, mouse_in = mouse_in,
     truncate_utf8 = truncate_utf8,
     truncate_to_width = truncate_utf8_to_width, format_time = format_time,
     text_width = text_intrinsic_width,
@@ -1244,7 +1246,7 @@ playback_indicator = playback_indicator_module.new({
 })
 toast_service:bind(playback_indicator)
 services.playback_indicator = playback_indicator
-services.loading = {draw = draw_loading_shape_morph}
+services.loading = {draw = draw_loading}
 -- audio settings at start (from mpv.conf, else mpv's defaults), for reset
 services.audio_defaults = {
   delay = mp.get_property_number("audio-delay", 0),

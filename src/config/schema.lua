@@ -64,6 +64,8 @@ local definitions = {
   {name = "tooltip", default = true, group = "appearance"},
   {name = "show_mini_seekbar", default = false, group = "appearance"},
   {name = "show_empty_screen", default = true, group = "appearance"},
+  {name = "loading_indicator", default = "morph", group = "appearance",
+    normalize = enum("morph", {"morph", "spinner"})},
   {name = "screenshot_button", default = true, group = "appearance"},
   {name = "pip_button", default = true, group = "appearance"},
   {name = "compact_controls", default = "auto", group = "appearance",
