@@ -1,4 +1,5 @@
 local renderer = {}
+local theme = require "src.config.theme"
 
 function renderer.new(args)
   local runtime, opts = args.runtime, args.opts
@@ -63,6 +64,9 @@ function renderer.new(args)
 
   function service:fade_alpha(alpha)
     alpha = alpha or "00"
+    -- controls that slide or grow in, and the seekbar's reveal, skip the
+    -- controller's fade
+    if self.no_fade then return alpha end
     local cached = frame_fade_cache[alpha]
     if cached then return cached end
     local base = tonumber(alpha or "00", 16) or 0
@@ -118,6 +122,10 @@ function renderer.new(args)
   end
 
   local function append_clip(ass, bounds)
+    if service.clip_override then
+      ass:append("{\\clip(" .. service.clip_override .. ")}")
+      return
+    end
     local active = clip_stack[#clip_stack]
     if active and bounds then
       bounds = {
@@ -135,15 +143,33 @@ function renderer.new(args)
       math.ceil(bounds.x2), math.ceil(bounds.y2)))
   end
 
+  local function intersect(a, b)
+    if not a or not b then return a or b end
+    return {x1 = math.max(a.x1, b.x1), y1 = math.max(a.y1, b.y1),
+      x2 = math.min(a.x2, b.x2), y2 = math.min(a.y2, b.y2)}
+  end
+
+  -- controls_animation "grow" draws a group of controls through
+  -- service.transform: box() gives where a box goes, how much its corners
+  -- shrink and a clip; text() a text's scale (0 hides it), x and a clip
+  local function transform_box(x1, y1, x2, y2)
+    local transform = service.transform
+    if not transform then return x1, y1, x2, y2, 1 end
+    return transform:box(x1, y1, x2, y2)
+  end
+
   function service:draw_box(ass, x1, y1, x2, y2, radius, color, alpha,
       ignore_controller_fade, clip_bounds)
+    local scale, area
+    x1, y1, x2, y2, scale, area = transform_box(x1, y1, x2, y2)
+    radius = (radius or 0) * scale
     if x2 <= x1 or y2 <= y1 then return end
     ass:new_event(); ass:pos(x1, y1); ass:an(7)
     local rendered_alpha = ignore_controller_fade and (alpha or "00") or
       self:fade_alpha(alpha)
     ass:append(string.format("{\\1c&H%s&\\1a&H%s&\\bord0\\shad0}",
       self:ass_color(color), rendered_alpha))
-    append_clip(ass, clip_bounds)
+    append_clip(ass, intersect(clip_bounds, area))
     ass:draw_start()
     ass:round_rect_cw(0, 0, x2 - x1, y2 - y1, radius or 0)
     ass:draw_stop()
@@ -151,6 +177,10 @@ function renderer.new(args)
 
   function service:draw_round_box(ass, x1, y1, x2, y2,
       top_radius, bottom_radius, color, alpha)
+    local scale, area
+    x1, y1, x2, y2, scale, area = transform_box(x1, y1, x2, y2)
+    top_radius = (top_radius or 0) * scale
+    bottom_radius = bottom_radius and bottom_radius * scale
     if x2 <= x1 or y2 <= y1 then return end
     local width, height = x2 - x1, y2 - y1
     local maximum = math.min(width / 2, height / 2)
@@ -160,7 +190,7 @@ function renderer.new(args)
     ass:new_event(); ass:pos(x1, y1); ass:an(7)
     ass:append(string.format("{\\1c&H%s&\\1a&H%s&\\bord0\\shad0}",
       self:ass_color(color), self:fade_alpha(alpha)))
-    append_clip(ass)
+    append_clip(ass, area)
     ass:draw_start()
     ass:move_to(top, 0)
     ass:line_to(width - top, 0)
@@ -180,6 +210,13 @@ function renderer.new(args)
 
   function service:draw_connected_pill_segment(ass, join_x, y1, x2, y2,
       color, alpha)
+    local area
+    if self.transform then
+      local x1, _
+      x1, y1, x2, y2, _, area =
+        transform_box(join_x - (y2 - y1) / 2, y1, x2, y2)
+      join_x = x1 + (y2 - y1) / 2
+    end
     if x2 <= join_x or y2 <= y1 then return end
     local height = y2 - y1
     local radius = height / 2
@@ -190,7 +227,7 @@ function renderer.new(args)
     ass:new_event(); ass:pos(x1, y1); ass:an(7)
     ass:append(string.format("{\\1c&H%s&\\1a&H%s&\\bord0\\shad0}",
       self:ass_color(color), self:fade_alpha(alpha)))
-    append_clip(ass)
+    append_clip(ass, area)
     ass:draw_start()
     ass:move_to(0, 0)
     ass:line_to(width - outer_radius, 0)
@@ -219,6 +256,19 @@ function renderer.new(args)
       math.min(x2 - x1, y2 - y1) / 2, color, alpha)
   end
 
+  -- a filled shape through points {x, y}
+  function service:draw_polygon(ass, points, color, alpha)
+    if not points or #points < 3 then return end
+    ass:new_event(); ass:pos(0, 0); ass:an(7)
+    ass:append(string.format("{\\1c&H%s&\\1a&H%s&\\bord0\\shad0}",
+      self:ass_color(color), self:fade_alpha(alpha)))
+    append_clip(ass)
+    ass:draw_start()
+    ass:move_to(points[1].x, points[1].y)
+    for index = 2, #points do ass:line_to(points[index].x, points[index].y) end
+    ass:draw_stop()
+  end
+
   function service:draw_boxes(ass, boxes, color, alpha)
     if not boxes or #boxes == 0 then return end
     ass:new_event(); ass:pos(0, 0); ass:an(7)
@@ -227,9 +277,10 @@ function renderer.new(args)
     append_clip(ass)
     ass:draw_start()
     for _, box in ipairs(boxes) do
-      if box.x2 > box.x1 and box.y2 > box.y1 then
-        ass:round_rect_cw(box.x1, box.y1, box.x2, box.y2,
-          box.radius or 0)
+      local x1, y1, x2, y2, scale =
+        transform_box(box.x1, box.y1, box.x2, box.y2)
+      if x2 > x1 and y2 > y1 then
+        ass:round_rect_cw(x1, y1, x2, y2, (box.radius or 0) * scale)
       end
     end
     ass:draw_stop()
@@ -237,23 +288,35 @@ function renderer.new(args)
 
   function service:draw_text(ass, x, y, value, size, color, alpha, font, alignment,
       bold, ignore_controller_fade, clip_bounds, style)
+    local x_scale = style and tonumber(style.x_scale)
+    local y_scale
+    local transform = self.transform
+    if transform then
+      local scale, area
+      scale, x, area = transform:text(x, font == "Material Symbols Rounded")
+      if scale <= 0.01 then return end
+      if scale < 1 then
+        x_scale, y_scale = (x_scale or 100) * scale, 100 * scale
+      end
+      clip_bounds = intersect(clip_bounds, area)
+    end
     ass:new_event(); ass:pos(x, y); ass:an(alignment or 5)
     local rendered_alpha = ignore_controller_fade and (alpha or "00") or
       self:fade_alpha(alpha)
     local weight = style and style.weight or bold
     local font_weight = type(weight) == "number" and
       string.format("\\b%d", weight) or (weight and "\\b1" or "")
-    local x_scale = style and tonumber(style.x_scale)
     local shear = style and tonumber(style.shear)
     local rotation = style and tonumber(style.rotation)
     local typography = (x_scale and string.format("\\fscx%.2f", x_scale) or "") ..
+      (y_scale and string.format("\\fscy%.2f", y_scale) or "") ..
       (shear and string.format("\\fax%.3f", shear) or "") ..
       (rotation and string.format("\\frz%.2f", rotation) or "") ..
       (style and style.no_wrap and "\\q2" or "")
     ass:append(string.format(
       "{\\bord0\\shad0\\fs%d\\fn%s%s%s\\1c&H%s&\\1a&H%s&}",
       self:scale_font(size or 22), font or self.default_text_font,
-      font_weight, typography, self:ass_color(color or "#FFFFFF"),
+      font_weight, typography, self:ass_color(color or theme.colors.text),
       rendered_alpha))
     append_clip(ass, clip_bounds)
     ass:append(escape_ass(value))
@@ -279,9 +342,10 @@ function renderer.new(args)
   end
 
   function service:draw_icon(ass, x, y, icon, color, size, alpha,
-      ignore_controller_fade, clip_bounds)
+      ignore_controller_fade, clip_bounds, style)
     self:draw_text(ass, x, y, icon, size or self.icon_text_size, color, alpha,
-      "Material Symbols Rounded", nil, nil, ignore_controller_fade, clip_bounds)
+      "Material Symbols Rounded", nil, nil, ignore_controller_fade, clip_bounds,
+      style)
   end
 
   return service

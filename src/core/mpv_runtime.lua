@@ -79,8 +79,10 @@ function mpv_runtime.new(args)
         break
       end
     end
+    -- the right edge's press-and-hold plays faster, and a move that starts a
+    -- window drag would cancel the press (mpv arms the drag on press)
     if not box or passthrough_hitboxes[box.name] or
-      tostring(box.name):match("^edge%-seek%-") or
+      (tostring(box.name):match("^edge%-seek%-") and not box.on_press) or
       not (box.on_press or box.on_click) then
       return true
     end

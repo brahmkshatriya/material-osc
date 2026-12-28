@@ -1,4 +1,3 @@
-local options = require "mp.options"
 local assdraw = require "mp.assdraw"
 local msg = require "mp.msg"
 local utils = require "mp.utils"
@@ -10,6 +9,8 @@ package.path = utils.join_path(script_dir, "../?.lua") .. ";" ..
   utils.join_path(script_dir, "?.lua") .. ";" .. package.path
 
 local config_schema = require "src.config.schema"
+local config_watcher_module = require "src.services.config_watcher"
+local theme = require "src.config.theme"
 local opts = config_schema.defaults()
 local option_defaults = config_schema.defaults()
 local options_update_handler
@@ -47,12 +48,45 @@ do -- a block keeps these out of main.lua's 200-local limit
     return values
   end
 end
-options.read_options(opts, "material-osc", function(changed)
-  normalize_option_values(opts)
-  if config_watcher then config_watcher:preserve(changed) end
-  if options_update_handler then options_update_handler(changed) end
-end)
+-- mp.options' parser keeps whitespace inside key names, so "key = value"
+-- lines are silently dropped; load the file with the watcher's parser and
+-- let command-line script-opts win on top.
+do
+  local path = mp.find_config_file("script-opts/material-osc.conf")
+  local file = path and io.open(path, "r")
+  if file then
+    local contents = file:read("*a")
+    file:close()
+    for name, value in pairs(config_watcher_module.parse(contents, opts)) do
+      opts[name] = value
+    end
+  end
+  local function apply_script_options(source)
+    local changed = {}
+    for key, value in pairs(source or {}) do
+      local name = key:match("^material-osc-(.+)$")
+      if name and opts[name] ~= nil then
+        local decoded = config_watcher_module.decode_value(value, opts[name])
+        if opts[name] ~= decoded then
+          opts[name] = decoded
+          changed[name] = true
+        end
+      end
+    end
+    return changed
+  end
+  apply_script_options(mp.get_property_native("options/script-opts"))
+  mp.observe_property("options/script-opts", "native", function(_, value)
+    local changed = apply_script_options(value)
+    if next(changed) then
+      normalize_option_values(opts)
+      if config_watcher then config_watcher:preserve(changed) end
+      if options_update_handler then options_update_handler(changed) end
+    end
+  end)
+end
 normalize_option_values(opts)
+theme.refresh(opts)
 
 local configured_hwdec = mp.get_property("hwdec", "no") or "no"
 local configured_video_sync =
@@ -96,7 +130,6 @@ local navigation_module = require "src.core.navigation"
 local menu_keyboard_module = require "src.core.menu_keyboard"
 local mpv_runtime_module = require "src.core.mpv_runtime"
 local timers_module = require "src.core.timers"
-local config_watcher_module = require "src.services.config_watcher"
 
 local compose_module = require "src.ui.compose"
 local context_menu_module = require "src.ui.components.context_menu"
@@ -382,7 +415,18 @@ local function create_app(services)
       state.volume.popup_bounds, state.volume.button_bounds = nil, nil
       state.edge_seek.left.bounds, state.edge_seek.right.bounds = nil, nil
     elseif state.controller.opacity.value > 0 then
-      state.controller.bounds = ui.draw_node(self.controller, ass, root)
+      if ui.is_registering() and state.controller.opacity:is_running() then
+        -- place the click areas where the controls come to rest, so they
+        -- work while still sliding in; the visible draw then leaves them be
+        state.controller.at_rest = true
+        ui.draw_node(self.controller, assdraw.ass_new(), root)
+        state.controller.at_rest = false
+        ui.set_render_pass("base", "base", false)
+        state.controller.bounds = ui.draw_node(self.controller, ass, root)
+        ui.set_render_pass("base", "base", true)
+      else
+        state.controller.bounds = ui.draw_node(self.controller, ass, root)
+      end
     else
       local size = ui.measure_node(self.controller, root)
       state.controller.bounds = ui.Rect({
@@ -435,9 +479,10 @@ local function create_app(services)
         local progress = ui.clamp(
           (state.snapshot.position or 0) / duration, 0, 1)
         services.ui.draw_box(ass, root.x, root.y2 - height,
-          root.x2, root.y2, 0, "#282828", services.ui.alpha(opacity * 0.7), true)
+          root.x2, root.y2, 0, theme.colors.track,
+          services.ui.alpha(opacity * 0.7), true)
         services.ui.draw_box(ass, root.x, root.y2 - height,
-          root.x + root.w * progress, root.y2, 0, opts.accent_color,
+          root.x + root.w * progress, root.y2, 0, theme.colors.accent,
           services.ui.alpha(opacity), true)
       end
     end
@@ -502,7 +547,7 @@ local function create_app(services)
     if not self.playlist_empty and self.no_video_opacity > 0 then
       local icon_size = math.min(root.w, root.h) * 0.34 / ui.dp(1)
       services.ui.draw_icon(ass, root.x + root.w / 2, root.y + root.h / 2,
-        "music_note_2", "#FFFFFF", icon_size,
+        "music_note_2", theme.colors.text, icon_size,
         services.ui.alpha(self.no_video_opacity), true)
     end
     ui.draw_node(self.empty_state, ass, root)
@@ -819,6 +864,7 @@ local bookmark_service = bookmark_service_module.new({
     elseif render then
       runtime.controller.visible = not active
       runtime.controller.opacity:set_target(active and 0 or 1, mp.get_time(), 0.18)
+      runtime.controller.reveal:set_target(active and 0 or 1, mp.get_time())
       render()
     end
   end
@@ -882,18 +928,20 @@ local draw_icon = function(...) return ui_renderer:draw_icon(...) end
 local brand_logo = brand_logo_module.new({
   ass_color = function(color) return ui_renderer:ass_color(color) end,
   fade_alpha = function(value) return ui_renderer:fade_alpha(value) end,
-  color = function() return opts.accent_color end,
+  color = function() return theme.colors.accent end,
   now_ms = function() return mp.get_time() * 1000 end
 })
 local function draw_brand_logo(...)
   return brand_logo:draw(...)
 end
 
-local draw_loading_shape_morph = loading_indicator.new({
+local draw_loading = loading_indicator[
+  opts.loading_indicator == "spinner" and "new_spinner" or "new"
+]({
   started_ms = function() return runtime.loading.started_ms end,
   viewport = function() return runtime.viewport end,
   dp = dp,
-  color = function() return ass_color(opts.accent_color) end,
+  color = function() return ass_color(theme.colors.accent) end,
   alpha = ass_alpha_for_opacity
 })
 
@@ -916,12 +964,14 @@ thumbnail_service, draw_thumbnail_preview = thumbnail_module.new({
   draw_box = function(...) return draw_box(...) end,
   draw_text = function(...) return draw_text(...) end,
   text_intrinsic_width = text_intrinsic_width,
-  truncate_utf8_to_width = truncate_utf8_to_width
+  truncate_utf8_to_width = truncate_utf8_to_width,
+  presence = function() return runtime.seek.preview_opacity.value end
 })
 draw_seekbar = seekbar_renderer_module.new({
   runtime = runtime, opts = opts, dp = dp, clamp = clamp,
   mouse_in = mouse_in, draw_rect = draw_rect, draw_box = draw_box,
   draw_boxes = draw_boxes,
+  draw_polygon = function(...) return ui_renderer:draw_polygon(...) end,
   seek_pos_from_mouse = seek_pos_from_mouse,
   draw_thumbnail_preview = draw_thumbnail_preview,
   sponsorblock_category_style = sponsorblock_module.category_style,
@@ -1025,9 +1075,125 @@ local services = {
     toggle_brand_logo = function() return brand_logo:toggle() end,
     draw_text = draw_text, draw_seekbar = draw_seekbar,
     draw_shadowed_text = draw_shadowed_text,
+    -- controls_animation "slide": the controls slide in and out
+    sliding = function()
+      return opts.controls_animation == "slide" and not runtime.controller.at_rest
+    end,
+    -- controls_animation "grow": a group of controls (bounds) grows from a
+    -- dot where it rests, into a circle at its end nearest the window edge
+    -- (anchor "left" or "right"), and a pill then stretches out from there.
+    -- A part joined to the pill's far end (trailing: its width, like the
+    -- time pill's cached time) then slides out from under it. Only the
+    -- drawing changes, so the click areas stay where they rest
+    grow = function(bounds, anchor, progress, draw, trailing)
+      if opts.controls_animation ~= "grow" or runtime.controller.at_rest or
+        progress >= 0.999 or not bounds or bounds.h <= 0 then
+        return draw()
+      end
+      trailing = trailing or 0
+      local h = bounds.h
+      local w = math.max(bounds.w - trailing, h)
+      -- with a trailing part, the pill takes the first 70% and the part
+      -- slides out over the last half
+      local slid = 1
+      if trailing > 0 then
+        slid = clamp((progress - 0.5) / 0.5, 0, 1)
+        progress = clamp(progress / 0.7, 0, 1)
+      end
+      -- a round button spends the whole animation growing, a pill about a
+      -- third of it before stretching
+      local split = math.max(0.3, h / w)
+      local grown = clamp(progress / split, 0, 1)
+      local stretched = split < 1 and
+        clamp((progress - split) / (1 - split), 0, 1) or 1
+      local direction = anchor == "right" and -1 or 1
+      local end_x = anchor == "right" and bounds.x2 - h / 2 or bounds.x + h / 2
+      local center_y = bounds.y + h / 2
+      local reach = h / 2 + (w - h) * stretched
+      local near = end_x - direction * h / 2 * grown
+      local far = end_x + direction * (h / 2 * grown + (w - h) * stretched)
+      local x1, x2 = math.min(near, far), math.max(near, far)
+      local area = {x1 = x1, y1 = center_y - h / 2 * grown,
+        x2 = x2, y2 = center_y + h / 2 * grown}
+      -- the trailing part's inner end keeps hugging the pill's far end
+      -- (rest_far at rest), so none of it is under the see-through pill;
+      -- its outer end slides out, and its text shows only past the pill
+      local rest_far = end_x + direction * (w - h / 2)
+      local join = rest_far - direction * h / 2
+      local follow = far - rest_far
+      local shift = follow - direction * (1 - slid) * (trailing + h / 2)
+      local trailing_text_area = {
+        x1 = direction > 0 and far or bounds.x, y1 = bounds.y,
+        x2 = direction > 0 and bounds.x2 or far, y2 = bounds.y2}
+      local saved_transform, saved_fade = ui_renderer.transform, ui_renderer.no_fade
+      ui_renderer.transform = {
+        -- a box's new place, how much its corners shrink, and its clip
+        box = function(_, bx1, by1, bx2, by2)
+          if trailing > 0 and
+            direction * ((direction > 0 and bx1 or bx2) - join) >= -0.5 then
+            if direction > 0 then return bx1 + follow, by1, bx2 + shift, by2, 1 end
+            return bx1 + shift, by1, bx2 + follow, by2, 1
+          end
+          return math.max(bx1, x1), center_y + (by1 - center_y) * grown,
+            math.min(bx2, x2), center_y + (by2 - center_y) * grown, grown
+        end,
+        -- a text's scale, new x and clip: an icon grows once the pill's
+        -- edge has passed its center, so it stays inside the pill; other
+        -- text is uncovered by the pill
+        text = function(_, x, icon)
+          if trailing > 0 and direction * (x - rest_far) >= 0 then
+            return 1, x + shift, trailing_text_area
+          end
+          if not icon then return 1, x, area end
+          return grown *
+            clamp((reach - math.abs(x - end_x)) / (h / 2), 0, 1), x
+        end
+      }
+      ui_renderer.no_fade = true
+      draw()
+      ui_renderer.transform, ui_renderer.no_fade = saved_transform, saved_fade
+    end,
+    without_fade = function(draw)
+      if opts.controls_animation == "fade" then return draw() end
+      ui_renderer.no_fade = true
+      draw()
+      ui_renderer.no_fade = nil
+    end,
+    -- shows the seekbar (area: its x1 and x2) spreading out sideways from
+    -- where the pointer was as the controller shows (from the playback
+    -- position without a pointer) and drawing back in as it hides. A
+    -- rectangle clip costs mpv next to nothing (circle masks made the
+    -- controls stutter, and soft edges meant drawing the bar several times)
+    reveal = function(area, draw)
+      -- hiding keeps the slide's pace, so it's gone when the controls are
+      local progress = math.min(clamp(runtime.controller.opacity.value, 0, 1),
+        runtime.controller.reveal.value)
+      if progress >= 0.999 or opts.controls_animation == "fade" then
+        return draw()
+      end
+      local cx = runtime.controller.reveal_x
+      if not cx then
+        local duration = runtime.snapshot.duration or 0
+        local ratio = duration > 0 and
+          clamp((runtime.snapshot.position or 0) / duration, 0, 1) or 0.5
+        cx = area.x1 + (area.x2 - area.x1) * ratio
+      end
+      -- grow only until the seekbar's far end is covered, so the whole
+      -- animation is visible motion
+      local spread = progress *
+        (math.max(math.abs(area.x1 - cx), math.abs(area.x2 - cx)) + dp(14))
+      local x1 = math.floor(cx - spread + 0.5)
+      local x2 = math.floor(cx + spread + 0.5)
+      if x2 <= x1 then return end
+      ui_renderer.clip_override =
+        string.format("%d,0,%d,%d", x1, x2, runtime.viewport.h)
+      ui_renderer.no_fade = true
+      draw()
+      ui_renderer.clip_override, ui_renderer.no_fade = nil, nil
+    end,
     push_clip = function(bounds) ui_renderer:push_clip(bounds) end,
     pop_clip = function() ui_renderer:pop_clip() end,
-    draw_loading = draw_loading_shape_morph, mouse_in = mouse_in,
+    draw_loading = draw_loading, mouse_in = mouse_in,
     truncate_utf8 = truncate_utf8,
     truncate_to_width = truncate_utf8_to_width, format_time = format_time,
     text_width = text_intrinsic_width,
@@ -1039,7 +1205,8 @@ local services = {
     ConnectedPill = ConnectedPill,
     request_tooltip = request_tooltip,
     set_render_pass = set_render_pass,
-    is_render_pass = is_render_pass
+    is_render_pass = is_render_pass,
+    is_registering = compose.is_registering
   },
   player = {
     snapshot = function() return runtime.snapshot end,
@@ -1050,6 +1217,7 @@ local services = {
     open_media_link = media_loader.open_link,
     append_media_files = media_loader.append_files,
     append_media_link = media_loader.append_link,
+    sort_playlist = function(mode) directory_playlist:sort(mode) end,
     open_subtitle_file_picker = open_subtitle_file_picker,
     open_subtitle_link_picker = open_subtitle_link_picker,
     open_secondary_subtitle_file_picker = open_secondary_subtitle_file_picker,
@@ -1078,7 +1246,7 @@ playback_indicator = playback_indicator_module.new({
 })
 toast_service:bind(playback_indicator)
 services.playback_indicator = playback_indicator
-services.loading = {draw = draw_loading_shape_morph}
+services.loading = {draw = draw_loading}
 services.resume_notice = require("src.services.resume_notice").new({
   mp = mp, opts = opts, indicator = playback_indicator, format_time = format_time,
   render = function() if render then render() end end
@@ -1123,7 +1291,9 @@ end
 local animation_coordinator = animation_coordinator_module.new({
   runtime = runtime, mouse_in = mouse_in, tooltip = tooltip_service,
   empty_state_visible = function() return app.empty_visible end,
-  horizontal_volume = function() return opts.volume_slider == "horizontal" end,
+  horizontal_volume = function()
+    return opts.volume_slider == "horizontal" and not runtime.controller.compact
+  end,
   show_window_controls_with_controller = function()
     return opts.show_on_mouse_move
   end,
@@ -1251,7 +1421,7 @@ local function present_layer(name, ass)
   end
 end
 
-local function draw_overlay_layer(name, default_pass, register_interactions)
+local function draw_overlay_layer(name, default_pass, register_interactions, into)
   local layer = overlay_layers[name]
   local overlay = layer.overlay
   overlay.res_x, overlay.res_y = runtime.viewport.w, runtime.viewport.h
@@ -1266,10 +1436,10 @@ local function draw_overlay_layer(name, default_pass, register_interactions)
     runtime.input.keyboard_generation =
       runtime.input.keyboard_generation + 1
   end
-  local ass = assdraw.ass_new()
+  local ass = into or assdraw.ass_new()
   app:draw_layer(name, ass,
     Rect({x = 0, y = 0, w = runtime.viewport.w, h = runtime.viewport.h}))
-  present_layer(name, ass)
+  return ass
 end
 
 local renderer = frame_runtime.renderer.new({
@@ -1285,15 +1455,38 @@ local renderer = frame_runtime.renderer.new({
   draw_layers = function(mode)
     ui_renderer:begin_frame()
     local full = mode == "full"
+    -- the base layer still holds a merged frame (below): redraw every layer
+    if overlay_layers.base.merged and not full then mode = "visual" end
+    -- while the controls slide, the base, dynamic and hover layers go out as
+    -- one overlay update: separate updates let mpv show a frame with one
+    -- layer moved and another not, so parts drifted from their pills
+    local merged = (full or mode == "visual") and
+      runtime.controller.opacity:is_running() and assdraw.ass_new() or nil
+    local drawn = {}
     if full or mode == "visual" then
-      draw_overlay_layer("base", "base", full)
+      drawn.base = draw_overlay_layer("base", "base", full, merged)
     end
-    draw_overlay_layer("dynamic", "base", true)
+    drawn.dynamic = draw_overlay_layer("dynamic", "base", true, merged)
     if mode ~= "dynamic" then
-      draw_overlay_layer("interaction", "base", false)
-      draw_overlay_layer("modal", "modal", true)
+      drawn.interaction = draw_overlay_layer("interaction", "base", false, merged)
+      present_layer("modal", draw_overlay_layer("modal", "modal", true))
     end
+    if merged then
+      present_layer("base", merged)
+      present_layer("dynamic", assdraw.ass_new())
+      present_layer("interaction", assdraw.ass_new())
+    else
+      -- top layers first, so nothing leaving a merged base layer for its own
+      -- layer is missing for a frame (the gear flickered)
+      for _, name in ipairs({"interaction", "dynamic", "base"}) do
+        if drawn[name] then present_layer(name, drawn[name]) end
+      end
+    end
+    overlay_layers.base.merged = merged ~= nil
     local controller_bounds = runtime.controller.bounds
+    -- the subtitles keep pace with the controls, sped up or not
+    subtitle_position.offset_animation.stiffness = runtime.controller.opacity.stiffness
+    subtitle_position.offset_animation.damping = runtime.controller.opacity.damping
     subtitle_position:update(
       controller_bounds and controller_bounds.h or 0,
       runtime.controller.opacity.target,
@@ -1324,6 +1517,12 @@ local renderer = frame_runtime.renderer.new({
 })
 render = function(refresh_snapshot, layer)
   if refresh_snapshot ~= false then snapshot_reader:invalidate() end
+  -- while the controls slide, every redraw covers all layers, which then go
+  -- out together (see draw_layers)
+  if (layer == "interaction" or layer == "dynamic") and
+    runtime.controller.opacity:is_running() then
+    layer = "visual"
+  end
   renderer:request_render(layer)
   runtime_host:update_frame_timer()
 end
@@ -1367,6 +1566,7 @@ controller = controller_module.new({
 })
 
 options_update_handler = function(changed)
+  theme.refresh(opts)
   if changed.show_remaining_time then
     runtime.time.show_remaining = opts.show_remaining_time
   end
@@ -1415,7 +1615,8 @@ options_update_handler = function(changed)
     changed.seeking_zone_percentage or changed.seek_step_seconds or
     changed.max_volume_percentage or changed.ontop_button or
     changed.info_button or changed.prev_next_beside_play or changed.vidscale or
-    changed.vidscale_reference or changed.vidscale_min then
+    changed.vidscale_reference or changed.vidscale_min or
+    changed.accent_color then
     recreate_app()
   end
   if changed.show_on_mouse_move then

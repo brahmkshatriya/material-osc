@@ -1,4 +1,5 @@
 local context_menu = {}
+local theme = require "src.config.theme"
 
 -- delay before hovering a row opens/closes submenus (like native menus)
 local HOVER_DELAY = 0.2
@@ -198,7 +199,7 @@ function context_menu.new(services)
       local active = item.submenu and state.path[self.level] == item.submenu_index
       if hovered or active then
         ui.draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF",
+          bounds.h / 2, theme.colors.text,
           ui.alpha(base_opacity * (hovered and 0.15 or 0.10)),
           true, node.clip_bounds)
       end
@@ -215,7 +216,7 @@ function context_menu.new(services)
         local clip = node.clip_bounds
         local slot_x = bounds.x + layout.icon_x
         ui.draw_icon(ass, slot_x, center_y, icon,
-          item.checked and opts.accent_color or "#CAC4D0", layout.icon_size,
+          item.checked and theme.colors.accent or theme.colors.secondary_text, layout.icon_size,
           ui.alpha(opacity), true, Rect({
             x = math.max(clip.x, slot_x - dp(14)), y = clip.y,
             w = dp(28), h = clip.h
@@ -225,13 +226,13 @@ function context_menu.new(services)
       local trailing = layout.end_inset
       if item.submenu then
         ui.draw_icon(ass, bounds.x2 - layout.end_inset - dp(4), center_y,
-          "chevron_right", "#CAC4D0", layout.icon_size - 2,
+          "chevron_right", theme.colors.secondary_text, layout.icon_size - 2,
           ui.alpha(opacity), true, node.clip_bounds)
         trailing = layout.end_inset + dp(20)
       end
       if item.shortcut and item.shortcut ~= "" then
         ui.draw_text(ass, bounds.x2 - trailing, center_y, item.shortcut,
-          layout.shortcut_size, "#CAC4D0", ui.alpha(opacity * 0.8),
+          layout.shortcut_size, theme.colors.secondary_text, ui.alpha(opacity * 0.8),
           ui.default_text_font, 6, nil, true, node.clip_bounds)
         trailing = trailing +
           ui.text_width(item.shortcut, layout.shortcut_size) + dp(14)
@@ -239,7 +240,7 @@ function context_menu.new(services)
       ui.draw_text(ass, text_x, center_y,
         ui.truncate_to_width(item.label,
           math.max(0, bounds.x2 - trailing - text_x), layout.text_size),
-        layout.text_size, "#FFFFFF", ui.alpha(opacity), ui.default_text_font,
+        layout.text_size, theme.colors.text, ui.alpha(opacity), ui.default_text_font,
         4, nil, true, node.clip_bounds)
     end
     return row
@@ -285,12 +286,12 @@ function context_menu.new(services)
       local opacity = node.content_opacity * self.opacity
       if enabled and node.interactive and ui.mouse_in(bounds) then
         ui.draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2,
-          bounds.h / 2, "#FFFFFF", ui.alpha(opacity * 0.15), true,
+          bounds.h / 2, theme.colors.text, ui.alpha(opacity * 0.15), true,
           node.clip_bounds)
       end
       ui.draw_icon(ass, bounds.x + bounds.w / 2, bounds.y + bounds.h / 2,
         direction < 0 and "keyboard_arrow_up" or "keyboard_arrow_down",
-        "#CAC4D0", layout.icon_size, ui.alpha(opacity * (enabled and 1 or 0.4)),
+        theme.colors.secondary_text, layout.icon_size, ui.alpha(opacity * (enabled and 1 or 0.4)),
         true, node.clip_bounds)
     end
     node.page_buttons[level][direction] = button
@@ -326,7 +327,7 @@ function context_menu.new(services)
     draw_node(panel, ass, bounds)
     node.clip_bounds = bounds
     ui.draw_box(ass, bounds.x, bounds.y, bounds.x2, bounds.y2, radius,
-      "#050708", ui.alpha(shell_opacity), true)
+      theme.colors.surface, ui.alpha(shell_opacity), true)
     -- keep a pending "close deeper menus" request from firing while the
     -- pointer is already inside the deepest open submenu
     if level == #state.path + 1 and level > 1 and hover.target and
@@ -359,7 +360,7 @@ function context_menu.new(services)
       if item.separator then
         ui.draw_box(ass, bounds.x + padding + dp(4), y,
           bounds.x2 - padding - dp(4), y + separator_h,
-          separator_h / 2, "#FFFFFF",
+          separator_h / 2, theme.colors.text,
           ui.alpha(node.content_opacity * content_opacity * 0.15),
           true, node.clip_bounds)
       else

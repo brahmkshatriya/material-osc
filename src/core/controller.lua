@@ -29,7 +29,19 @@ function controller.new(args)
     elseif was_visible then
       runtime.controller.hide_cursor_after_fade = true
     end
-    runtime.controller.opacity:set_target(target, mp.get_time(), 0.18)
+    local spring = runtime.controller.opacity
+    if spring:is_running() then
+      -- turned around mid-slide, as the pointer darts in and out: catch up
+      -- at twice the speed
+      spring.stiffness, spring.damping = 1680, 64
+    else
+      -- the seekbar's reveal spreads from (and draws back to) the pointer
+      local pointer = runtime.pointer
+      local inside = pointer.x >= 0 and pointer.y >= 0
+      runtime.controller.reveal_x = inside and pointer.x or nil
+    end
+    spring:set_target(target, mp.get_time(), 0.18)
+    runtime.controller.reveal:set_target(target, mp.get_time())
     if not visible then args.thumbnail:clear() end
     if args.render_visibility then args.render_visibility()
     else args.render() end
@@ -426,6 +438,9 @@ function controller.new(args)
         args.precise_seek:end_scrub()
       end
       runtime.pointer.precise_scrub = nil
+      -- a press that never gets its release (focus lost) still ends a hold
+      local active = runtime.pointer.active
+      if active and active.on_cancel then active.on_cancel(active) end
       runtime.pointer.active = nil
       hold_window_dragging(false)
       runtime.pointer.pending_click = nil

@@ -313,4 +313,48 @@ function indicator.new(args)
   end
 end
 
+-- a line along a circle from an angle over a sweep (degrees) and back, drawn
+-- by its border, which gives it its width and round ends
+local function draw_arc(ass, cx, cy, radius, width, from, sweep, color, alpha)
+  ass:new_event(); ass:pos(0, 0); ass:an(7)
+  ass:append(string.format("{\\1a&HFF&\\3c&H%s&\\3a&H%s&\\bord%.2f\\shad0}",
+    color, alpha, width / 2))
+  ass:draw_start()
+  local steps = math.max(1, math.ceil(sweep / 6))
+  for i = -steps, steps do
+    local angle = math.rad(from + sweep * math.abs(i) / steps)
+    local x, y = cx + math.cos(angle) * radius, cy + math.sin(angle) * radius
+    if i == -steps then ass:move_to(x, y) else ass:line_to(x, y) end
+  end
+  ass:draw_stop()
+end
+
+-- the loading spinner, like Google's video players: an arc whose ends chase
+-- each other while the ring turns, over a dimmer track (size: its diameter)
+function indicator.new_spinner(args)
+  return function(ass, cx, cy, size)
+    local elapsed = math.max(0, mp.get_time() * 1000 - args.started_ms())
+    local cycle = elapsed % 1332 / 1332
+    -- the head runs ahead in the first half and the tail catches up in the
+    -- second, while each cycle starts a little further round
+    local head = 290 * smoothstep(math.min(1, cycle * 2))
+    local tail = 290 * smoothstep(math.max(0, cycle * 2 - 1))
+    local from = tail - 90 + cycle * 286 +
+      math.floor(elapsed / 1332) % 5 * 216 % 360
+    local sweep = math.max(1, head - tail)
+    size = size or args.dp(48)
+    cx, cy = cx or args.viewport().w / 2, cy or args.viewport().h / 2
+    local width = math.max(size / 10, args.dp(2))
+    local radius, color = (size - width) / 2, args.color()
+    -- gaps the width of the line between the arc and the track
+    local gap = math.deg(width * 2 / radius)
+    local track = 360 - sweep - gap * 2
+    if track > 0 then
+      draw_arc(ass, cx, cy, radius, width, from + sweep + gap, track, color,
+        args.alpha(0.3))
+    end
+    draw_arc(ass, cx, cy, radius, width, from, sweep, color, args.alpha(0.95))
+  end
+end
+
 return indicator

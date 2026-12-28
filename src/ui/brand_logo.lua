@@ -1,4 +1,5 @@
 local brand_logo = {}
+local theme = require "src.config.theme"
 local loading_indicator = require "src.ui.loading_indicator"
 
 function brand_logo.new(args)
@@ -40,7 +41,7 @@ function brand_logo.new(args)
         point(x3), point(y3))
     end
 
-    begin_shape("#0A0C15")
+    begin_shape(theme.colors.surface)
     move(72.124, 19.208); line(79.373, 17.085)
     curve(99.146, 11.294, 117.504, 29.652, 111.713, 49.425)
     line(109.590, 56.674)
@@ -63,12 +64,12 @@ function brand_logo.new(args)
       center_x = center_x,
       center_y = center_y,
       size = size,
-      color = args.ass_color(args.color and args.color() or "#42B6E9"),
+      color = args.ass_color(args.color()),
       alpha = rendered_alpha,
       frame = animation:frame()
     })
 
-    begin_shape("#0A0C15")
+    begin_shape(theme.colors.surface)
     move(64.797499, 96.400230); line(64.797499, 96.400230)
     curve(46.903847, 96.400230, 32.397768, 81.894151,
       32.397768, 64.000500)
@@ -104,7 +105,7 @@ function brand_logo.new(args)
         transformed_x(x3), transformed_y(y3))
     end
 
-    begin_shape("#FFFFFF")
+    begin_shape(theme.colors.text)
     transformed_move(54.239, 43.088)
     transformed_curve(52.478, 43.088, 50.862, 44.497, 50.862, 46.465)
     transformed_line(50.862, 64.000)
@@ -119,7 +120,7 @@ function brand_logo.new(args)
     transformed_curve(55.376, 43.231, 54.800, 43.088, 54.239, 43.088)
     ass:draw_stop()
 
-    begin_shape("#0A0C15")
+    begin_shape(theme.colors.surface)
     transformed_move(58.861, 54.481)
     transformed_line(67.105, 59.241)
     transformed_line(75.350, 64.000)
