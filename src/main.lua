@@ -1247,6 +1247,10 @@ playback_indicator = playback_indicator_module.new({
 toast_service:bind(playback_indicator)
 services.playback_indicator = playback_indicator
 services.loading = {draw = draw_loading}
+services.resume_notice = require("src.services.resume_notice").new({
+  mp = mp, opts = opts, indicator = playback_indicator, format_time = format_time,
+  render = function() if render then render() end end
+})
 -- audio settings at start (from mpv.conf, else mpv's defaults), for reset
 services.audio_defaults = {
   delay = mp.get_property_number("audio-delay", 0),

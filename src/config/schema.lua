@@ -86,6 +86,7 @@ local definitions = {
   {name = "show_on_mouse_move", default = false, group = "behavior"},
   {name = "keep_controls_on_hover", default = false, group = "behavior"},
   {name = "single_click_actions_enabled", default = true, group = "behavior"},
+  {name = "resume_notice", default = true, group = "behavior"},
   {name = "drag_border", default = 16, group = "behavior",
     normalize = number({default = 16, min = 0})},
   {name = "seeking_zone_percentage", default = 15, group = "behavior",
